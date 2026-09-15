@@ -1,0 +1,260 @@
+{
+  "name": "p4-language-extension",
+  "displayName": "P4 Language",
+  "description": "Language server for P4_16: semantic highlighting, parser-state-aware completion, spec hover docs, go-to-definition, and P4-specific lints.",
+  "version": "0.2.0",
+  "license": "Apache-2.0",
+  "publisher": "feroxhosting",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "keywords": [
+    "p4",
+    "p4_16",
+    "networking",
+    "bmv2",
+    "v1model",
+    "language-server"
+  ],
+  "icon": "icon.png",
+  "galleryBanner": {
+    "color": "#161E34",
+    "theme": "dark"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wqrld/p4-vscode.git"
+  },
+  "bugs": {
+    "url": "https://github.com/wqrld/p4-vscode/issues"
+  },
+  "homepage": "https://github.com/wqrld/p4-vscode#readme",
+  "main": "./dist/client.js",
+  "activationEvents": [
+    "onLanguage:p4"
+  ],
+  "private": true,
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Running the p4c compiler is disabled in an untrusted workspace, since `p4.compiler.path` and `p4.compiler.args` name a program to execute. Everything else -- highlighting, completion, navigation and the built-in diagnostics -- works unchanged.",
+      "restrictedConfigurations": [
+        "p4.compiler.enable",
+        "p4.compiler.path",
+        "p4.compiler.args"
+      ]
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "The server resolves #include directives and runs p4c against files on disk."
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "p4",
+        "aliases": [
+          "P4",
+          "p4"
+        ],
+        "extensions": [
+          ".p4",
+          ".p4p"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "p4",
+        "scopeName": "source.p4",
+        "path": "./syntaxes/p4.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "p4",
+        "path": "./snippets/p4.code-snippets"
+      }
+    ],
+    "semanticTokenTypes": [
+      {
+        "id": "parserState",
+        "superType": "label",
+        "description": "A P4 parser state."
+      },
+      {
+        "id": "table",
+        "superType": "struct",
+        "description": "A P4 match-action table."
+      },
+      {
+        "id": "action",
+        "superType": "function",
+        "description": "A P4 action."
+      },
+      {
+        "id": "matchKind",
+        "superType": "enumMember",
+        "description": "A P4 match kind (exact, lpm, ternary, ...)."
+      }
+    ],
+    "semanticTokenModifiers": [
+      {
+        "id": "header",
+        "description": "A header type."
+      },
+      {
+        "id": "headerUnion",
+        "description": "A header union type."
+      },
+      {
+        "id": "structType",
+        "description": "A struct type."
+      },
+      {
+        "id": "in",
+        "description": "A directionless or `in` parameter."
+      },
+      {
+        "id": "out",
+        "description": "An `out` parameter."
+      },
+      {
+        "id": "inout",
+        "description": "An `inout` parameter."
+      },
+      {
+        "id": "inactive",
+        "description": "Excluded by the preprocessor."
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "p4",
+        "scopes": {
+          "parserState": [
+            "entity.name.label.p4"
+          ],
+          "table": [
+            "entity.name.type.table.p4"
+          ],
+          "action": [
+            "entity.name.function.action.p4"
+          ],
+          "matchKind": [
+            "support.constant.match-kind.p4"
+          ],
+          "type.header": [
+            "entity.name.type.header.p4"
+          ],
+          "type.structType": [
+            "entity.name.type.struct.p4"
+          ]
+        }
+      }
+    ],
+    "configuration": {
+      "type": "object",
+      "title": "P4 Language",
+      "properties": {
+        "p4.includePaths": {
+          "scope": "resource",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra directories searched when resolving #include directives. The current file's directory and the bundled p4include/ directory are always searched."
+        },
+        "p4.maxNumberOfProblems": {
+          "scope": "resource",
+          "type": "number",
+          "default": 200,
+          "description": "Maximum number of diagnostics reported per P4 file."
+        },
+        "p4.diagnostics.parserStates": {
+          "scope": "resource",
+          "type": "boolean",
+          "default": true,
+          "description": "Report unreachable parser states, dead ends, and incomplete select coverage."
+        },
+        "p4.diagnostics.headerValidity": {
+          "scope": "resource",
+          "type": "boolean",
+          "default": true,
+          "description": "Report headers that are parsed but never emitted, unguarded reads of possibly-invalid headers, and deparser emit-order problems."
+        },
+        "p4.compiler.enable": {
+          "scope": "resource",
+          "type": "boolean",
+          "default": false,
+          "description": "Also run the real p4c compiler and merge its errors into the problem list. Stays disabled automatically when the compiler is not installed."
+        },
+        "p4.compiler.path": {
+          "scope": "resource",
+          "type": "string",
+          "default": "p4c-bm2-ss",
+          "description": "Path to the p4c executable."
+        },
+        "p4.compiler.args": {
+          "scope": "resource",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "--p4v",
+            "16"
+          ],
+          "description": "Extra arguments passed to the p4c executable."
+        },
+        "p4.compiler.runOn": {
+          "scope": "resource",
+          "type": "string",
+          "enum": [
+            "save",
+            "never"
+          ],
+          "default": "save",
+          "description": "When to invoke the p4c compiler."
+        },
+        "p4.trace.server": {
+          "scope": "window",
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Trace the communication between VS Code and the P4 language server."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "node esbuild.mjs --production",
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "check-types": "tsc -p client --noEmit && tsc -p server --noEmit",
+    "gen:docs": "node tools/gen-spec-docs.mjs",
+    "test": "node tools/run-tests.mjs",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "1.90",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.6.0"
+  }
+}

@@ -1,0 +1,45 @@
+P4 Language — a Visual Studio Code language server for P4_16
+Copyright 2026 the P4 Language extension authors
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+--------------------------------------------------------------------------
+Third-party material bundled with this extension
+--------------------------------------------------------------------------
+
+1. P4 standard library headers — p4include/
+
+   Vendored verbatim from the p4lang/p4c project
+   (https://github.com/p4lang/p4c), Copyright 2013-present Barefoot
+   Networks, Inc., licensed under the Apache License, Version 2.0.
+   Unmodified. See p4include/NOTICE.
+
+2. Specification excerpts — server/src/docs/spec-docs.json (compiled into
+   dist/server.js)
+
+   Short excerpts of "The P4_16 Language Specification, version 1.2.5",
+   Copyright 2014-present The P4 Language Consortium, licensed under the
+   Apache License, Version 2.0. Extracted at build time by
+   tools/gen-spec-docs.mjs and shown as hover documentation with a link to
+   the section each excerpt comes from.
+
+3. vscode-languageclient / vscode-languageserver (bundled into dist/)
+
+   Copyright Microsoft Corporation, licensed under the MIT License.
+
+4. Test fixtures — test/fixtures/labs/ (repository only, not shipped)
+
+   P4 programs from the University of Twente ANET P4 Lab
+   (https://gitlab.utwente.nl/anet/p4labs-2023), licensed under the Apache
+   License, Version 2.0. Used as a regression corpus by the test suite and
+   excluded from the packaged extension. See test/fixtures/labs/README.md.

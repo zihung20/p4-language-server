@@ -1,0 +1,868 @@
+{
+	"$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+	"name": "P4",
+	"scopeName": "source.p4",
+	"fileTypes": [
+		"p4",
+		"p4p"
+	],
+	"patterns": [
+		{
+			"include": "#comments"
+		},
+		{
+			"include": "#preprocessor"
+		},
+		{
+			"include": "#annotations"
+		},
+		{
+			"include": "#declarations"
+		},
+		{
+			"include": "#table-block"
+		},
+		{
+			"include": "#select-block"
+		},
+		{
+			"include": "#transition"
+		},
+		{
+			"include": "#statements"
+		},
+		{
+			"include": "#types"
+		},
+		{
+			"include": "#literals"
+		},
+		{
+			"include": "#expressions"
+		}
+	],
+	"repository": {
+		"comments": {
+			"patterns": [
+				{
+					"name": "comment.block.documentation.p4",
+					"begin": "/\\*\\*(?!/)",
+					"end": "\\*/",
+					"captures": {
+						"0": {
+							"name": "punctuation.definition.comment.p4"
+						}
+					}
+				},
+				{
+					"name": "comment.block.p4",
+					"begin": "/\\*",
+					"end": "\\*/",
+					"captures": {
+						"0": {
+							"name": "punctuation.definition.comment.p4"
+						}
+					}
+				},
+				{
+					"name": "comment.line.documentation.p4",
+					"begin": "///",
+					"end": "$",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.definition.comment.p4"
+						}
+					}
+				},
+				{
+					"name": "comment.line.double-slash.p4",
+					"begin": "//",
+					"end": "$",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.definition.comment.p4"
+						}
+					}
+				}
+			]
+		},
+		"preprocessor": {
+			"patterns": [
+				{
+					"name": "meta.preprocessor.include.p4",
+					"match": "^\\s*(#)\\s*(include)\\s+(?:(<)([^>]*)(>)|(\"[^\"]*\"))",
+					"captures": {
+						"1": {
+							"name": "punctuation.definition.directive.p4"
+						},
+						"2": {
+							"name": "keyword.control.directive.include.p4"
+						},
+						"3": {
+							"name": "punctuation.definition.string.begin.p4"
+						},
+						"4": {
+							"name": "string.quoted.other.lt-gt.include.p4"
+						},
+						"5": {
+							"name": "punctuation.definition.string.end.p4"
+						},
+						"6": {
+							"name": "string.quoted.double.include.p4"
+						}
+					}
+				},
+				{
+					"name": "meta.preprocessor.macro.p4",
+					"match": "^\\s*(#)\\s*(define|undef)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+					"captures": {
+						"1": {
+							"name": "punctuation.definition.directive.p4"
+						},
+						"2": {
+							"name": "keyword.control.directive.$2.p4"
+						},
+						"3": {
+							"name": "entity.name.function.preprocessor.p4"
+						}
+					}
+				},
+				{
+					"name": "meta.preprocessor.conditional.p4",
+					"match": "^\\s*(#)\\s*(if|ifdef|ifndef|elif|else|endif)\\b",
+					"captures": {
+						"1": {
+							"name": "punctuation.definition.directive.p4"
+						},
+						"2": {
+							"name": "keyword.control.directive.conditional.p4"
+						}
+					}
+				},
+				{
+					"name": "meta.preprocessor.p4",
+					"match": "^\\s*(#)\\s*(pragma|line|error|warning|region|endregion)\\b",
+					"captures": {
+						"1": {
+							"name": "punctuation.definition.directive.p4"
+						},
+						"2": {
+							"name": "keyword.control.directive.p4"
+						}
+					}
+				}
+			]
+		},
+		"annotations": {
+			"patterns": [
+				{
+					"name": "meta.annotation.p4",
+					"begin": "(@)([A-Za-z_][A-Za-z0-9_]*)\\s*(\\()",
+					"beginCaptures": {
+						"1": {
+							"name": "punctuation.definition.annotation.p4"
+						},
+						"2": {
+							"name": "storage.type.annotation.p4"
+						},
+						"3": {
+							"name": "punctuation.section.parens.begin.p4"
+						}
+					},
+					"end": "\\)",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.parens.end.p4"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#comments"
+						},
+						{
+							"include": "#literals"
+						},
+						{
+							"include": "#expressions"
+						}
+					]
+				},
+				{
+					"name": "meta.annotation.p4",
+					"match": "(@)([A-Za-z_][A-Za-z0-9_]*)",
+					"captures": {
+						"1": {
+							"name": "punctuation.definition.annotation.p4"
+						},
+						"2": {
+							"name": "storage.type.annotation.p4"
+						}
+					}
+				}
+			]
+		},
+		"declarations": {
+			"patterns": [
+				{
+					"comment": "header / header_union / struct / enum type declaration",
+					"match": "\\b(header_union|header|struct)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+					"captures": {
+						"1": {
+							"name": "storage.type.$1.p4 keyword.declaration.p4"
+						},
+						"2": {
+							"name": "entity.name.type.$1.p4"
+						}
+					}
+				},
+				{
+					"match": "\\b(enum)\\s+(?:(bit)\\s*(<)\\s*([0-9][0-9_]*)\\s*(>)\\s*)?([A-Za-z_][A-Za-z0-9_]*)",
+					"captures": {
+						"1": {
+							"name": "storage.type.enum.p4 keyword.declaration.p4"
+						},
+						"2": {
+							"name": "storage.type.primitive.p4"
+						},
+						"3": {
+							"name": "punctuation.definition.typeparameters.begin.p4"
+						},
+						"4": {
+							"name": "constant.numeric.integer.p4"
+						},
+						"5": {
+							"name": "punctuation.definition.typeparameters.end.p4"
+						},
+						"6": {
+							"name": "entity.name.type.enum.p4"
+						}
+					}
+				},
+				{
+					"comment": "parser / control / package declaration or type",
+					"match": "\\b(parser|control|package)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+					"captures": {
+						"1": {
+							"name": "storage.type.$1.p4 keyword.declaration.p4"
+						},
+						"2": {
+							"name": "entity.name.type.$1.p4"
+						}
+					}
+				},
+				{
+					"match": "\\b(extern)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+					"captures": {
+						"1": {
+							"name": "storage.modifier.extern.p4 keyword.declaration.p4"
+						},
+						"2": {
+							"name": "entity.name.type.extern.p4"
+						}
+					}
+				},
+				{
+					"comment": "parser state declaration",
+					"match": "\\b(state)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+					"captures": {
+						"1": {
+							"name": "storage.type.state.p4 keyword.declaration.p4"
+						},
+						"2": {
+							"name": "entity.name.label.state.p4"
+						}
+					}
+				},
+				{
+					"comment": "action declaration",
+					"match": "\\b(action)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+					"captures": {
+						"1": {
+							"name": "storage.type.action.p4 keyword.declaration.p4"
+						},
+						"2": {
+							"name": "entity.name.function.action.p4"
+						}
+					}
+				},
+				{
+					"comment": "table declaration",
+					"match": "\\b(table)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+					"captures": {
+						"1": {
+							"name": "storage.type.table.p4 keyword.declaration.p4"
+						},
+						"2": {
+							"name": "entity.name.type.table.p4"
+						}
+					}
+				},
+				{
+					"match": "\\b(value_set)\\s*(<)",
+					"captures": {
+						"1": {
+							"name": "storage.type.value-set.p4 keyword.declaration.p4"
+						},
+						"2": {
+							"name": "punctuation.definition.typeparameters.begin.p4"
+						}
+					}
+				},
+				{
+					"comment": "typedef / type (newtype) declaration: name is the last identifier",
+					"match": "\\b(typedef|type)\\s+(?:[A-Za-z_][A-Za-z0-9_<>, ]*?\\s+)([A-Za-z_][A-Za-z0-9_]*)\\s*(?=;)",
+					"captures": {
+						"1": {
+							"name": "storage.type.typedef.p4 keyword.declaration.p4"
+						},
+						"2": {
+							"name": "entity.name.type.alias.p4"
+						}
+					}
+				},
+				{
+					"match": "\\b(typedef|type)\\b",
+					"name": "storage.type.typedef.p4 keyword.declaration.p4"
+				},
+				{
+					"comment": "the `apply` block of a control, and `.apply()` calls",
+					"match": "\\b(apply)\\b(?!\\s*\\()",
+					"name": "keyword.other.apply.p4"
+				}
+			]
+		},
+		"table-block": {
+			"comment": "Table body. Contextual keywords (key, actions, size, ...) are only keywords here.",
+			"begin": "(?<=\\btable)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(\\{)",
+			"beginCaptures": {
+				"1": {
+					"name": "entity.name.type.table.p4"
+				},
+				"2": {
+					"name": "punctuation.section.block.begin.p4"
+				}
+			},
+			"end": "\\}",
+			"endCaptures": {
+				"0": {
+					"name": "punctuation.section.block.end.p4"
+				}
+			},
+			"name": "meta.block.table.p4",
+			"patterns": [
+				{
+					"include": "#comments"
+				},
+				{
+					"include": "#annotations"
+				},
+				{
+					"include": "#key-block"
+				},
+				{
+					"include": "#actions-block"
+				},
+				{
+					"include": "#entries-block"
+				},
+				{
+					"comment": "table properties",
+					"match": "\\b(key|actions|default_action|entries|size|implementation|counters|meters|support_timeout|largest_priority_wins|priority_delta)\\b\\s*(?==)",
+					"name": "support.type.property-name.table.p4"
+				},
+				{
+					"include": "#statements"
+				},
+				{
+					"include": "#types"
+				},
+				{
+					"include": "#literals"
+				},
+				{
+					"include": "#expressions"
+				}
+			]
+		},
+		"key-block": {
+			"begin": "\\b(key)\\s*(=)\\s*(\\{)",
+			"beginCaptures": {
+				"1": {
+					"name": "support.type.property-name.table.p4"
+				},
+				"2": {
+					"name": "keyword.operator.assignment.p4"
+				},
+				"3": {
+					"name": "punctuation.section.block.begin.p4"
+				}
+			},
+			"end": "\\}",
+			"endCaptures": {
+				"0": {
+					"name": "punctuation.section.block.end.p4"
+				}
+			},
+			"name": "meta.block.table.key.p4",
+			"patterns": [
+				{
+					"include": "#comments"
+				},
+				{
+					"include": "#annotations"
+				},
+				{
+					"comment": "match kind is only a keyword to the right of the colon",
+					"match": "(:)\\s*([A-Za-z_][A-Za-z0-9_.]*)",
+					"captures": {
+						"1": {
+							"name": "punctuation.separator.key-value.p4"
+						},
+						"2": {
+							"name": "support.constant.match-kind.p4"
+						}
+					}
+				},
+				{
+					"include": "#literals"
+				},
+				{
+					"include": "#expressions"
+				}
+			]
+		},
+		"actions-block": {
+			"begin": "\\b(actions)\\s*(=)\\s*(\\{)",
+			"beginCaptures": {
+				"1": {
+					"name": "support.type.property-name.table.p4"
+				},
+				"2": {
+					"name": "keyword.operator.assignment.p4"
+				},
+				"3": {
+					"name": "punctuation.section.block.begin.p4"
+				}
+			},
+			"end": "\\}",
+			"endCaptures": {
+				"0": {
+					"name": "punctuation.section.block.end.p4"
+				}
+			},
+			"name": "meta.block.table.actions.p4",
+			"patterns": [
+				{
+					"include": "#comments"
+				},
+				{
+					"include": "#annotations"
+				},
+				{
+					"match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\b",
+					"name": "entity.name.function.action.p4"
+				},
+				{
+					"include": "#expressions"
+				}
+			]
+		},
+		"entries-block": {
+			"begin": "\\b(const\\s+)?(entries)\\s*(=)\\s*(\\{)",
+			"beginCaptures": {
+				"1": {
+					"name": "storage.modifier.const.p4"
+				},
+				"2": {
+					"name": "support.type.property-name.table.p4"
+				},
+				"3": {
+					"name": "keyword.operator.assignment.p4"
+				},
+				"4": {
+					"name": "punctuation.section.block.begin.p4"
+				}
+			},
+			"end": "\\}",
+			"endCaptures": {
+				"0": {
+					"name": "punctuation.section.block.end.p4"
+				}
+			},
+			"name": "meta.block.table.entries.p4",
+			"patterns": [
+				{
+					"include": "#comments"
+				},
+				{
+					"include": "#annotations"
+				},
+				{
+					"include": "#literals"
+				},
+				{
+					"match": "(:)\\s*([A-Za-z_][A-Za-z0-9_.]*)\\s*(?=\\()",
+					"captures": {
+						"1": {
+							"name": "punctuation.separator.key-value.p4"
+						},
+						"2": {
+							"name": "entity.name.function.action.p4"
+						}
+					}
+				},
+				{
+					"include": "#expressions"
+				}
+			]
+		},
+		"transition": {
+			"patterns": [
+				{
+					"comment": "transition to a named state (not select)",
+					"match": "\\b(transition)\\s+(?!select\\b)([A-Za-z_][A-Za-z0-9_.]*)",
+					"captures": {
+						"1": {
+							"name": "keyword.control.transition.p4"
+						},
+						"2": {
+							"name": "entity.name.label.state.p4"
+						}
+					}
+				},
+				{
+					"match": "\\b(transition)\\b",
+					"name": "keyword.control.transition.p4"
+				}
+			]
+		},
+		"select-block": {
+			"begin": "\\b(select)\\s*(?=\\()",
+			"beginCaptures": {
+				"1": {
+					"name": "keyword.control.select.p4"
+				}
+			},
+			"end": "(?<=\\})",
+			"name": "meta.select.p4",
+			"patterns": [
+				{
+					"include": "#comments"
+				},
+				{
+					"comment": "select key expressions",
+					"begin": "\\(",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.parens.begin.p4"
+						}
+					},
+					"end": "\\)",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.parens.end.p4"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#comments"
+						},
+						{
+							"include": "#literals"
+						},
+						{
+							"include": "#expressions"
+						}
+					]
+				},
+				{
+					"comment": "select arms: value : state",
+					"begin": "\\{",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.block.begin.p4"
+						}
+					},
+					"end": "\\}",
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.block.end.p4"
+						}
+					},
+					"name": "meta.block.select-arms.p4",
+					"patterns": [
+						{
+							"include": "#comments"
+						},
+						{
+							"comment": "the state name to the right of the colon",
+							"match": "(:)\\s*([A-Za-z_][A-Za-z0-9_]*)",
+							"captures": {
+								"1": {
+									"name": "punctuation.separator.key-value.p4"
+								},
+								"2": {
+									"name": "entity.name.label.state.p4"
+								}
+							}
+						},
+						{
+							"match": "\\b(default)\\b|(?<![A-Za-z0-9_])(_)(?![A-Za-z0-9_])",
+							"name": "keyword.control.default.p4"
+						},
+						{
+							"match": "&&&|\\.\\.",
+							"name": "keyword.operator.set.p4"
+						},
+						{
+							"include": "#literals"
+						},
+						{
+							"include": "#expressions"
+						}
+					]
+				}
+			]
+		},
+		"statements": {
+			"patterns": [
+				{
+					"name": "keyword.control.conditional.p4",
+					"match": "\\b(if|else|switch)\\b"
+				},
+				{
+					"name": "keyword.control.flow.p4",
+					"match": "\\b(return|exit)\\b"
+				},
+				{
+					"name": "keyword.control.default.p4",
+					"match": "\\b(default)\\b"
+				},
+				{
+					"name": "storage.modifier.direction.p4",
+					"match": "\\b(inout|in|out)\\b(?=\\s+[A-Za-z_@])"
+				},
+				{
+					"name": "storage.modifier.p4",
+					"match": "\\b(const|abstract)\\b"
+				},
+				{
+					"comment": "accept / reject are the two built-in parser states",
+					"name": "support.constant.parser-state.p4",
+					"match": "\\b(accept|reject)\\b"
+				},
+				{
+					"name": "variable.language.this.p4",
+					"match": "\\bthis\\b"
+				},
+				{
+					"comment": "don't-care / wildcard",
+					"name": "variable.language.dont-care.p4",
+					"match": "(?<![A-Za-z0-9_])_(?![A-Za-z0-9_])"
+				}
+			]
+		},
+		"types": {
+			"patterns": [
+				{
+					"comment": "sized types: bit<N>, int<N>, varbit<N>",
+					"match": "\\b(bit|int|varbit)\\s*(<)\\s*([^>]*?)\\s*(>)",
+					"captures": {
+						"1": {
+							"name": "storage.type.primitive.p4"
+						},
+						"2": {
+							"name": "punctuation.definition.typeparameters.begin.p4"
+						},
+						"3": {
+							"patterns": [
+								{
+									"include": "#literals"
+								},
+								{
+									"include": "#expressions"
+								}
+							]
+						},
+						"4": {
+							"name": "punctuation.definition.typeparameters.end.p4"
+						}
+					}
+				},
+				{
+					"name": "storage.type.primitive.p4",
+					"match": "\\b(bit|int|varbit|bool|void|string|error|match_kind|tuple|list)\\b"
+				},
+				{
+					"comment": "core.p4 packet types",
+					"name": "support.class.builtin.p4",
+					"match": "\\b(packet_in|packet_out)\\b"
+				},
+				{
+					"comment": "v1model / PSA well-known externs and types",
+					"name": "support.class.builtin.p4",
+					"match": "\\b(standard_metadata_t|register|counter|meter|direct_counter|direct_meter|action_profile|action_selector|Checksum16|HashAlgorithm|CounterType|MeterType|CloneType|Digest|Hash|Random|InternetChecksum|Meter|Counter|Register)\\b"
+				},
+				{
+					"comment": "v1model / core extern functions",
+					"name": "support.function.builtin.p4",
+					"match": "\\b(mark_to_drop|random|digest|truncate|clone3|clone|resubmit_preserving_field_list|resubmit|recirculate_preserving_field_list|recirculate|hash|update_checksum_with_payload|verify_checksum_with_payload|update_checksum|verify_checksum|log_msg|verify|assert|assume|static_assert)\\b(?=\\s*\\()"
+				},
+				{
+					"comment": "built-in header and stack methods",
+					"match": "(\\.)\\s*(isValid|setValid|setInvalid|push_front|pop_front|minSizeInBits|minSizeInBytes|maxSizeInBits|maxSizeInBytes|apply|lookahead|advance|extract|emit|read|write|count|execute_meter|action_run|next|last|lastIndex|size)\\b",
+					"captures": {
+						"1": {
+							"name": "punctuation.accessor.p4"
+						},
+						"2": {
+							"name": "support.function.builtin.method.p4"
+						}
+					}
+				},
+				{
+					"comment": "match kinds where they appear as standalone words",
+					"name": "support.constant.match-kind.p4",
+					"match": "\\b(exact|ternary|lpm|range|optional|selector)\\b(?=\\s*;)"
+				},
+				{
+					"comment": "user-defined types conventionally end in _t or are Capitalised",
+					"name": "entity.name.type.p4",
+					"match": "\\b([A-Za-z_][A-Za-z0-9_]*_t)\\b"
+				}
+			]
+		},
+		"literals": {
+			"patterns": [
+				{
+					"comment": "width-prefixed integer: 8w0xFF, 16s-10, 32w255",
+					"match": "\\b([0-9][0-9_]*)([ws])((?:0[xX][0-9a-fA-F_]+)|(?:0[oO][0-7_]+)|(?:0[bB][01_]+)|(?:0[dD][0-9_]+)|(?:[-+]?[0-9][0-9_]*))",
+					"name": "constant.numeric.sized.p4",
+					"captures": {
+						"1": {
+							"name": "constant.numeric.width.p4"
+						},
+						"2": {
+							"name": "storage.modifier.numeric-signedness.p4"
+						},
+						"3": {
+							"name": "constant.numeric.integer.p4"
+						}
+					}
+				},
+				{
+					"name": "constant.numeric.integer.hexadecimal.p4",
+					"match": "\\b0[xX][0-9a-fA-F_]+\\b"
+				},
+				{
+					"name": "constant.numeric.integer.octal.p4",
+					"match": "\\b0[oO][0-7_]+\\b"
+				},
+				{
+					"name": "constant.numeric.integer.binary.p4",
+					"match": "\\b0[bB][01_]+\\b"
+				},
+				{
+					"name": "constant.numeric.integer.decimal.p4",
+					"match": "\\b(?:0[dD])?[0-9][0-9_]*\\b"
+				},
+				{
+					"name": "constant.language.boolean.p4",
+					"match": "\\b(true|false)\\b"
+				},
+				{
+					"name": "string.quoted.double.p4",
+					"begin": "\"",
+					"end": "\"",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.definition.string.begin.p4"
+						}
+					},
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.definition.string.end.p4"
+						}
+					},
+					"patterns": [
+						{
+							"name": "constant.character.escape.p4",
+							"match": "\\\\."
+						}
+					]
+				}
+			]
+		},
+		"expressions": {
+			"patterns": [
+				{
+					"comment": "constructor / instantiation: Type(...) name;",
+					"match": "\\b([A-Z][A-Za-z0-9_]*)\\s*(?=\\()",
+					"name": "entity.name.type.constructor.p4"
+				},
+				{
+					"comment": "generic method call with explicit type argument: lookahead<T>()",
+					"match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(?=<[^<>;{}]*>\\s*\\()",
+					"name": "entity.name.function.p4"
+				},
+				{
+					"comment": "function or method call",
+					"match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()",
+					"name": "entity.name.function.p4"
+				},
+				{
+					"comment": "member access",
+					"match": "(\\.)\\s*([A-Za-z_][A-Za-z0-9_]*)",
+					"captures": {
+						"1": {
+							"name": "punctuation.accessor.p4"
+						},
+						"2": {
+							"name": "variable.other.member.p4"
+						}
+					}
+				},
+				{
+					"name": "keyword.operator.set.p4",
+					"match": "&&&|\\.\\."
+				},
+				{
+					"name": "keyword.operator.logical.p4",
+					"match": "&&|\\|\\||!(?!=)"
+				},
+				{
+					"name": "keyword.operator.comparison.p4",
+					"match": "==|!=|<=|>=|<(?!<)|>(?!>)"
+				},
+				{
+					"name": "keyword.operator.bitwise.p4",
+					"match": "<<|>>|&|\\||\\^|~"
+				},
+				{
+					"name": "keyword.operator.arithmetic.p4",
+					"match": "\\|\\+\\||\\|-\\||\\+\\+|[-+*/%]"
+				},
+				{
+					"name": "keyword.operator.assignment.p4",
+					"match": "="
+				},
+				{
+					"name": "keyword.operator.ternary.p4",
+					"match": "[?:]"
+				},
+				{
+					"name": "punctuation.terminator.p4",
+					"match": ";"
+				},
+				{
+					"name": "punctuation.separator.p4",
+					"match": ","
+				},
+				{
+					"name": "variable.other.p4",
+					"match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b"
+				}
+			]
+		}
+	}
+}

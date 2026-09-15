@@ -1,0 +1,161 @@
+{
+	"Parser state": {
+		"prefix": "state",
+		"body": [
+			"state ${1:parse_name} {",
+			"\tpacket.extract(hdr.${2:header});",
+			"\ttransition ${3:accept};",
+			"}"
+		],
+		"description": "A parser state with an extract and a transition."
+	},
+	"Transition select": {
+		"prefix": "select",
+		"body": [
+			"transition select(${1:hdr.ethernet.etherType}) {",
+			"\t${2:TYPE_IPV4}: ${3:parse_ipv4};",
+			"\tdefault: accept;",
+			"}"
+		],
+		"description": "A select transition with a default arm."
+	},
+	"Table": {
+		"prefix": "table",
+		"body": [
+			"table ${1:name} {",
+			"\tkey = {",
+			"\t\t${2:hdr.ipv4.dstAddr}: ${3|exact,lpm,ternary,range,optional|};",
+			"\t}",
+			"\tactions = {",
+			"\t\t${4:forward};",
+			"\t\tdrop;",
+			"\t\tNoAction;",
+			"\t}",
+			"\tsize = ${5:1024};",
+			"\tdefault_action = ${6:NoAction}();",
+			"}"
+		],
+		"description": "A match-action table."
+	},
+	"Action": {
+		"prefix": "action",
+		"body": [
+			"action ${1:name}(${2:bit<9> port}) {",
+			"\t$0",
+			"}"
+		],
+		"description": "An action declaration."
+	},
+	"Header type": {
+		"prefix": "header",
+		"body": [
+			"header ${1:name}_t {",
+			"\tbit<${2:16}> ${3:field};",
+			"}"
+		],
+		"description": "A header type declaration."
+	},
+	"Struct type": {
+		"prefix": "struct",
+		"body": [
+			"struct ${1:name} {",
+			"\t$0",
+			"}"
+		],
+		"description": "A struct type declaration."
+	},
+	"Control block": {
+		"prefix": "control",
+		"body": [
+			"control ${1:MyControl}(inout headers hdr,",
+			"                  inout metadata meta,",
+			"                  inout standard_metadata_t standard_metadata) {",
+			"\tapply {",
+			"\t\t$0",
+			"\t}",
+			"}"
+		],
+		"description": "A control block with the v1model signature."
+	},
+	"Parser block": {
+		"prefix": "parser",
+		"body": [
+			"parser ${1:MyParser}(packet_in packet,",
+			"                out headers hdr,",
+			"                inout metadata meta,",
+			"                inout standard_metadata_t standard_metadata) {",
+			"\tstate start {",
+			"\t\ttransition ${2:parse_ethernet};",
+			"\t}",
+			"}"
+		],
+		"description": "A parser block with the v1model signature."
+	},
+	"switch on action_run": {
+		"prefix": "switch",
+		"body": [
+			"switch (${1:table_name}.apply().action_run) {",
+			"\t${2:action_name}: {",
+			"\t\t$0",
+			"\t}",
+			"\tdefault: {}",
+			"}"
+		],
+		"description": "Switch on the action run by a table."
+	},
+	"V1Switch program skeleton": {
+		"prefix": "v1model",
+		"body": [
+			"/* -*- P4_16 -*- */",
+			"#include <core.p4>",
+			"#include <v1model.p4>",
+			"",
+			"struct metadata { }",
+			"",
+			"struct headers { }",
+			"",
+			"parser MyParser(packet_in packet,",
+			"                out headers hdr,",
+			"                inout metadata meta,",
+			"                inout standard_metadata_t standard_metadata) {",
+			"\tstate start {",
+			"\t\ttransition accept;",
+			"\t}",
+			"}",
+			"",
+			"control MyVerifyChecksum(inout headers hdr, inout metadata meta) {",
+			"\tapply { }",
+			"}",
+			"",
+			"control MyIngress(inout headers hdr,",
+			"                  inout metadata meta,",
+			"                  inout standard_metadata_t standard_metadata) {",
+			"\tapply { }",
+			"}",
+			"",
+			"control MyEgress(inout headers hdr,",
+			"                 inout metadata meta,",
+			"                 inout standard_metadata_t standard_metadata) {",
+			"\tapply { }",
+			"}",
+			"",
+			"control MyComputeChecksum(inout headers hdr, inout metadata meta) {",
+			"\tapply { }",
+			"}",
+			"",
+			"control MyDeparser(packet_out packet, in headers hdr) {",
+			"\tapply { }",
+			"}",
+			"",
+			"V1Switch(",
+			"\tMyParser(),",
+			"\tMyVerifyChecksum(),",
+			"\tMyIngress(),",
+			"\tMyEgress(),",
+			"\tMyComputeChecksum(),",
+			"\tMyDeparser()",
+			") main;"
+		],
+		"description": "A complete empty V1Switch (bmv2) program."
+	}
+}
