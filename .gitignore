@@ -1,0 +1,27 @@
+node_modules/
+out/
+dist/
+*.vsix
+.vscode-test/
+.test-build/
+
+#.vscode/**
+#.test-build/**
+#client/**
+#server/**
+#test/**
+#tools/**
+#node_modules/**
+#tsconfig*.json
+#esbuild.mjs
+#package-lock.json
+#.gitignore
+#example1.p4
+**/*.map
+
+# The 3.6 MB specification is mined into server/src/docs/spec-docs.json at
+# build time; the HTML itself does not need to ship.
+P4-16-spec-v1.2.5.html
+
+# Packaging output.
+*.vsix

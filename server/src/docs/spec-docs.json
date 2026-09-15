@@ -1,0 +1,390 @@
+{
+	"transition": {
+		"title": "13.5. Transition statements",
+		"section": "13.5",
+		"anchor": "sec-transition",
+		"body": "The last statement in a parser state is an optional `transition`\nstatement, which transfers control to another state, possibly `accept`\nor `reject`. A `transition` statements is written using the\nfollowing syntax:\n\nThe execution of the transition statement causes `stateExpression`\nto be evaluated, and transfers control to the resulting state."
+	},
+	"select": {
+		"title": "13.6. Select expressions",
+		"section": "13.6",
+		"anchor": "sec-select",
+		"body": "A `select` expression evaluates to a state. The syntax for a `select`\nexpression is as follows:\n\nEach expression in the `expressionList` must have a type of `bit<W>`,\n`int<W>`, `bool`, `enum`, serializable `enum`, or a `tuple` type with\nfields of one of the above types."
+	},
+	"state": {
+		"title": "13.1. Parser states",
+		"section": "13.1",
+		"anchor": "sec-parser-states",
+		"body": "A P4 parser describes a state machine with one start state and two\nfinal states. The start state is always named `start`. The two\nfinal states are named `accept` (indicating successful parsing)\nand `reject` (indicating a parsing failure). The `start` state\nis part of the parser, while the `accept` and `reject` states\nare distinct from the states provided by the programmer and are logically outside of the parser. Figure 8\nillustrates the general structure of a parser state machine.\n\n<h3"
+	},
+	"parser": {
+		"title": "13.2. Parser declarations",
+		"section": "13.2",
+		"anchor": "sec-parser-decl",
+		"body": "A parser declaration comprises a name, a list of parameters, an\noptional list of constructor parameters, local elements, and parser\nstates (as well as optional annotations).\n\nFor a description of `optConstructorParameters`, which are useful for\nbuilding parameterized parsers, see Section 15."
+	},
+	"accept": {
+		"title": "13.3. The Parser abstract machine",
+		"section": "13.3",
+		"anchor": "sec-parser-abstract-machine",
+		"body": "The semantics of a P4 parser can be formulated in terms of an abstract\nmachine that manipulates a `ParserModel` data structure. This section describes\nthis abstract machine in pseudo-code.\n\nA parser starts execution in the `start` state and ends execution\nwhen one of the `reject` or `accept` states has been reached."
+	},
+	"reject": {
+		"title": "13.3. The Parser abstract machine",
+		"section": "13.3",
+		"anchor": "sec-parser-abstract-machine",
+		"body": "The semantics of a P4 parser can be formulated in terms of an abstract\nmachine that manipulates a `ParserModel` data structure. This section describes\nthis abstract machine in pseudo-code.\n\nA parser starts execution in the `start` state and ends execution\nwhen one of the `reject` or `accept` states has been reached."
+	},
+	"verify": {
+		"title": "13.7. verify",
+		"section": "13.7",
+		"anchor": "sec-verify",
+		"body": "The `verify` statement provides a simple form of error\nhandling. `verify` can only be invoked within a parser; it is used\nsyntactically as if it were a function with the following signature:\n\n```p4\nextern void verify(in bool condition, in error err);\n```\n \nIf the first argument is `true`, then executing the statement\nhas no side-effect. However, if the first argument is `false`, it causes\nan immediate transition to `reject`, which causes\nimmediate parsing termination; at the same time, the `parserError`\nassociated with the parser is set to the value of the second argument."
+	},
+	"extract": {
+		"title": "13.8.1. Fixed-width extraction",
+		"section": "13.8.1",
+		"anchor": "sec-packet-extract-one",
+		"body": "The single-argument `extract` method handles fixed-width headers,\nand is declared in P4 as follows:\n\n```p4\nvoid extract<T>(out T headerLeftValue);\n```\n \nThe expression `headerLeftValue` must evaluate to an l-value (see\nSection 6.7) of type `header` with a fixed width. If\nthis method executes successfully, on completion the `headerLvalue`\nis filled with data from the packet and its validity bit is set to `true`. This\nmethod may fail in various ways—e.g., if there are not\nenough bits left in the packet to fill the specified header."
+	},
+	"lookahead": {
+		"title": "13.8.3. Lookahead",
+		"section": "13.8.3",
+		"anchor": "sec-packet-lookahead",
+		"body": "The `lookahead` method provided by the `packet_in` packet abstraction\nevaluates to a set of bits from the input packet without advancing the\n`nextBitIndex` pointer. Similar to `extract`, it will transition to\n`reject` and set the error if there are not enough bits in the packet.\nWhen `lookahead` returns a value that contains headers (e.g., a header\ntype, or a struct containing headers), the headers values in the\nreturned result are always valid (otherwise `lookahead` must have\ntransitioned to the `reject` state).\n\nThe `lookahead` method can be invoked as follows:"
+	},
+	"advance": {
+		"title": "13.8.4. Skipping bits",
+		"section": "13.8.4",
+		"anchor": "sec-skip-bits",
+		"body": "P4 provides two ways to skip over bits in an input packet without\nassigning them to a header:\n\nOne way is to `extract` to the underscore identifier, explicitly\nspecifying the type of the data:"
+	},
+	"emit": {
+		"title": "16.1. Data insertion into packets",
+		"section": "16.1",
+		"anchor": "sec-deparse-insert",
+		"body": "The `packet_out` datatype is defined in the P4 core library, and\nreproduced below. It provides a method for appending data to an\noutput packet called `emit`:\n\n```p4\nextern packet_out {\n    void emit<T>(in T data);\n}\n```\n \nThe `emit` method supports appending the data contained in a\nheader, header stack, `struct`, or header union to the output packet."
+	},
+	"value_set": {
+		"title": "13.11. Parser Value Sets",
+		"section": "13.11",
+		"anchor": "sec-value-set",
+		"body": "In some cases, the values that determine the transition from one parser state\nto another need to be determined at run time. MPLS is one example where the\nvalue of the MPLS label field is used to determine what headers follow the MPLS\ntag and this mapping may change dynamically at run time. To support this\nfunctionality, P4 supports the notion of a Parser Value Set. This is a named\nset of values with a run time API to add and remove values from the set.\n\nValue sets are declared locally within a parser. They should be declared before\nbeing referenced in parser `keysetExpression` and can be used as a label in a\nselect expression."
+	},
+	"control": {
+		"title": "14. Control blocks",
+		"section": "14",
+		"anchor": "sec-control",
+		"body": "P4 parsers are responsible for extracting bits from a packet into\nheaders. These headers (and other metadata) can be manipulated and transformed within `control`\nblocks. The body of a control block\nresembles a traditional imperative program. Within the body of a control block,\nmatch-action units can be invoked to perform data\ntransformations. Match-action units are represented in P4 by\nconstructs called `tables`.\n\nSyntactically, a `control` block is declared with a name,\nparameters, optional type parameters, and a sequence of declarations\nof constants, variables, `action`s, `table`s, and other\ninstantiations:"
+	},
+	"action": {
+		"title": "14.1. Actions",
+		"section": "14.1",
+		"anchor": "sec-actions",
+		"body": "Actions are code fragments that can read and write the data being\nprocessed. Actions may contain data values that can be written by the\ncontrol plane and read by the data plane. Actions are the main\nconstruct by which the control plane can dynamically influence the\nbehavior of the data plane. Figure 10 shows the abstract\nmodel of an `action`.\n\nSyntactically actions resemble functions with no return\nvalue. Actions may be declared within a control block; in this case\nthey can only be used within instances of that control block."
+	},
+	"table": {
+		"title": "14.2. Tables",
+		"section": "14.2",
+		"anchor": "sec-tables",
+		"body": "A `table` describes a match-action unit. The\nstructure of a match-action unit is shown in Figure\n11. Processing a packet using a match-action table executes the\nfollowing steps:\n\n- Key construction."
+	},
+	"apply": {
+		"title": "14.2.2. Match-action unit invocation",
+		"section": "14.2.2",
+		"anchor": "sec-invoke-mau",
+		"body": "A `table` can be invoked by calling its `apply`\nmethod. Calling an apply method on a table instance returns a value\nwith a `struct` type with three fields. This structure is\nsynthesized by the compiler automatically. For each `table T`, the\ncompiler synthesizes an `enum` and a `struct`, shown in\npseudo-P4:\n\n```p4\nenum action_list(T) {\n   // one field for each action in the actions list of table T\n}\nstruct apply_result(T) {\n    bool hit;\n    bool miss;\n    action_list(T) action_run;\n}\n```\n \nThe evaluation of the `apply` method sets the `hit` field to `true`\nand the field `miss` to `false` if a match is found in the lookup-table;\nif a match is not found `hit` is set to `false` and `miss` to `true`.\nThese bits can be used to drive the execution of the control-flow in the\ncontrol block that invoked the table:"
+	},
+	"key": {
+		"title": "14.2.1.1. Keys",
+		"section": "14.2.1.1",
+		"anchor": "sec-table-keys",
+		"body": "The `key` is a table property which specifies the data-plane values\nthat should be used to look up an entry. A key is a list of pairs of\nthe form `(e : m)`, where `e` is an expression that describes the data\nto be matched in the table, and `m` is a `match_kind` that describes\nthe algorithm used to perform the lookup (see Section\n7.1.3).\n\nFor example, consider the following program fragment:"
+	},
+	"actions": {
+		"title": "14.2.1.2. Actions",
+		"section": "14.2.1.2",
+		"anchor": "sec-table-action-list",
+		"body": "A table must declare all possible actions that may appear within the\nassociated lookup table or in the default action. This is done with\nthe `actions` property; the value of this property is always an `actionList`:\n\nTo illustrate, recall the example Very Simple Switch program in\nSection 5.3:"
+	},
+	"default_action": {
+		"title": "14.2.1.3. Default action",
+		"section": "14.2.1.3",
+		"anchor": "sec-default-action",
+		"body": "The default action for a table is an action that is invoked\nautomatically by the match-action unit whenever the lookup table does\nnot find a match for the supplied key.\n\nIf present, the `default_action` property must appear after the `action`\nproperty. It may be declared as `const`, indicating that it cannot\nbe changed dynamically by the control-plane. The `default action`\nmust be one of the actions that appear in the actions list. In\nparticular, the expressions passed as `in`, `out`, or `inout`\nparameters must be syntactically identical to the expressions used in\none of the elements of the `actions` list."
+	},
+	"entries": {
+		"title": "14.2.1.4. Entries",
+		"section": "14.2.1.4",
+		"anchor": "sec-entries",
+		"body": "While table entries are typically installed by the control plane,\ntables may also be initialized at compile time with a set of entries.\n\nDeclaring these entries with `const entries`\nis useful in situations where tables are\nused to implement fixed algorithms—defining table entries statically\nenables expressing these algorithms directly in P4,\nwhich allows the compiler to infer how the table is actually used and\npotentially make better allocation decisions for targets with limited\nresources."
+	},
+	"size": {
+		"title": "14.2.1.5. Size",
+		"section": "14.2.1.5",
+		"anchor": "sec-size-table-property",
+		"body": "The `size` is an optional property of a table. When present, its\nvalue must always be a compile-time known value that is an integer. The `size` property\nis specified in units of number of table entries.\n\nIf a table is specified with a `size` property of value `N`, it is\nrecommended that a compiler should choose a data plane implementation\nthat is capable of storing `N` table entries. This does not guarantee\nthat an arbitrary set of `N` entries can always be inserted in such\na table, only that there is some set of `N` entries that can be\ninserted. For example, attempts to add some combinations of `N`\nentries may fail because the compiler selected a hash table with\n`O(1)` guaranteed search time. See “Size property of P4 tables and\nparser value sets” P4SizeProperty for further discussion on some P4\ntable implementations and what they are able to guarantee."
+	},
+	"priority": {
+		"title": "Entry priorities",
+		"anchor": "sec-entry-priorities",
+		"body": "If a table has fields where their `match_kind`s are all `exact` or\n`lpm`, there is no reason to assign numeric priorities to its entries.\nIf they are all `exact`, duplicate keys are not allowed, and thus\nevery lookup key can match at most one entry, so there is no need for\na tiebreaker. If there is an `lpm` field, the priority of the entry\ncorresponds to the length of the prefix, i.e. if a lookup key matches\nmultiple prefixes, the longest prefix is always the winner.\n\nFor tables with other `match_kind` values, e.g. at least one `ternary`\nfield, in general it is possible to install multiple entries such that\nthe same lookup key can match the key of multiple entries installed\ninto the table at the same time. Control plane APIs such as P4Runtime\nAPI4 and TDI5 require control plane software to\nprovide a numeric priority with each entry added to such a table.\nThis enables the data plane to de"
+	},
+	"exact": {
+		"title": "14.2.1.1. Keys",
+		"section": "14.2.1.1",
+		"anchor": "sec-table-keys",
+		"body": "The `key` is a table property which specifies the data-plane values\nthat should be used to look up an entry. A key is a list of pairs of\nthe form `(e : m)`, where `e` is an expression that describes the data\nto be matched in the table, and `m` is a `match_kind` that describes\nthe algorithm used to perform the lookup (see Section\n7.1.3).\n\nFor example, consider the following program fragment:"
+	},
+	"ternary": {
+		"title": "14.2.1.1. Keys",
+		"section": "14.2.1.1",
+		"anchor": "sec-table-keys",
+		"body": "The `key` is a table property which specifies the data-plane values\nthat should be used to look up an entry. A key is a list of pairs of\nthe form `(e : m)`, where `e` is an expression that describes the data\nto be matched in the table, and `m` is a `match_kind` that describes\nthe algorithm used to perform the lookup (see Section\n7.1.3).\n\nFor example, consider the following program fragment:"
+	},
+	"lpm": {
+		"title": "14.2.1.1. Keys",
+		"section": "14.2.1.1",
+		"anchor": "sec-table-keys",
+		"body": "The `key` is a table property which specifies the data-plane values\nthat should be used to look up an entry. A key is a list of pairs of\nthe form `(e : m)`, where `e` is an expression that describes the data\nto be matched in the table, and `m` is a `match_kind` that describes\nthe algorithm used to perform the lookup (see Section\n7.1.3).\n\nFor example, consider the following program fragment:"
+	},
+	"range": {
+		"title": "14.2.1.1. Keys",
+		"section": "14.2.1.1",
+		"anchor": "sec-table-keys",
+		"body": "The `key` is a table property which specifies the data-plane values\nthat should be used to look up an entry. A key is a list of pairs of\nthe form `(e : m)`, where `e` is an expression that describes the data\nto be matched in the table, and `m` is a `match_kind` that describes\nthe algorithm used to perform the lookup (see Section\n7.1.3).\n\nFor example, consider the following program fragment:"
+	},
+	"optional": {
+		"title": "14.2.1.1. Keys",
+		"section": "14.2.1.1",
+		"anchor": "sec-table-keys",
+		"body": "The `key` is a table property which specifies the data-plane values\nthat should be used to look up an entry. A key is a list of pairs of\nthe form `(e : m)`, where `e` is an expression that describes the data\nto be matched in the table, and `m` is a `match_kind` that describes\nthe algorithm used to perform the lookup (see Section\n7.1.3).\n\nFor example, consider the following program fragment:"
+	},
+	"selector": {
+		"title": "14.2.1.1. Keys",
+		"section": "14.2.1.1",
+		"anchor": "sec-table-keys",
+		"body": "The `key` is a table property which specifies the data-plane values\nthat should be used to look up an entry. A key is a list of pairs of\nthe form `(e : m)`, where `e` is an expression that describes the data\nto be matched in the table, and `m` is a `match_kind` that describes\nthe algorithm used to perform the lookup (see Section\n7.1.3).\n\nFor example, consider the following program fragment:"
+	},
+	"match_kind": {
+		"title": "7.1.3. The match kind type",
+		"section": "7.1.3",
+		"anchor": "sec-match-kind-type",
+		"body": "The `match_kind` type is very similar to the `error` type and\nis used to declare a set of distinct names that may be\nused in a table's key property (described in Section\n14.2.1).\nAll identifiers are inserted into the\ntop-level namespace.\nIt is an error to declare the same `match_kind`\nidentifier multiple times.\n\nThe P4 core library contains the following match_kind declaration:"
+	},
+	"header": {
+		"title": "7.2.2. Header types",
+		"section": "7.2.2",
+		"anchor": "sec-header-types",
+		"body": "The declaration of a `header` type is given by the following\nsyntax:\n\nwhere each `typeRef` is restricted to a bit-string type (fixed or\nvariable), a fixed-width signed integer type, a boolean type, or a struct that\nitself contains other struct fields, nested arbitrarily, as long as all of the\n“leaf” types are `bit<W>`, `int<W>`, a serializable `enum`, or a `bool`. If a\n`bool` is used inside a P4 header, all implementations encode the `bool` as a\none bit long field, with the value `1` representing `true` and `0` representing `false`.\nField names have to be distinct."
+	},
+	"header_union": {
+		"title": "7.2.4. Header unions",
+		"section": "7.2.4",
+		"anchor": "sec-header-unions",
+		"body": "A header union represents an alternative containing at most one of several different\nheaders. Header unions can be used to represent “options” in protocols\nlike TCP and IP. They also provide hints to P4 compilers that only one\nalternative will be present, allowing them to conserve storage resources.\n\nA header union is defined as:"
+	},
+	"struct": {
+		"title": "7.2.5. Struct types",
+		"section": "7.2.5",
+		"anchor": "sec-struct-types",
+		"body": "P4 `struct` types are defined with the following syntax:\n\nThis declaration introduces a new type with the specified name in the\ncurrent scope. Field names have to be distinct. An empty struct (with no fields) is legal. For example, the structure `Parsed_headers`\nbelow contains the headers recognized by a simple parser:"
+	},
+	"enum": {
+		"title": "7.2.1. Enumeration types",
+		"section": "7.2.1",
+		"anchor": "sec-enum-types",
+		"body": "An enumeration type is defined using the following syntax:\n\nFor example, the declaration"
+	},
+	"typedef": {
+		"title": "7.5. typedef",
+		"section": "7.5",
+		"anchor": "sec-typedef",
+		"body": "A `typedef` declaration can be used to give an alternative name to\na type.\n\n```p4\ntypedef bit<32> u32;\ntypedef struct Point { int<32> x; int<32> y; } Pt;\ntypedef Empty_h[32] HeaderStack;\n```\n \nThe two types are treated as synonyms, and all operations that can be\nexecuted using the original type can be also executed using the newly\ncreated type."
+	},
+	"type": {
+		"title": "7.6. Introducing new types",
+		"section": "7.6",
+		"anchor": "sec-newtype",
+		"body": "Similarly to `typedef`, the keyword `type` can be used to introduce a\nnew type.\n\n```p4\n| optAnnotations TYPE typeRef name\n```\n \n \n\n```p4\ntype bit<32> U32;\nU32 x = (U32)0;\n```\n \nWhile similar to `typedef`, the `type` keyword introduces a new type\nwhich is not a synonym with the original type: values of the\noriginal type and the newly introduced type cannot be mixed in\nexpressions."
+	},
+	"bit": {
+		"title": "7.1.6.2. Unsigned integers (bit-strings)",
+		"section": "7.1.6.2",
+		"anchor": "sec-unsigned-integers",
+		"body": "An unsigned integer (which we also call a “bit-string”) has an\narbitrary width, expressed in bits. A bit-string of width `W` is\ndeclared as: `bit<W>`. `W` must be an expression that evaluates to a\nlocal compile-time known value (see Section 18.1) that is a\nnon-negative integer. When using an expression for\nthe size, the expression must be parenthesized.\nBitstrings with width 0 are\nallowed; they have no actual bits, and can only have the value 0. See\n8.25 for additional details.\nNote that `bit<W>` type refers to both cases of `bit<W>`\nand `bit<(expression)>` where the width is a compile-time known value.\n\n```p4\nconst bit<32> x = 10;   // 32-bit constant with value 10.\nconst bit<(x + 2)> y = 15;  // 12-bit constant with value 15.\n                            // expression for width must use ()\n```\n \nBits within a bit-string are numbered from `0` to `W-1`. Bit `0`\nis the least significant, a"
+	},
+	"int": {
+		"title": "7.1.6.3. Signed Integers",
+		"section": "7.1.6.3",
+		"anchor": "sec-signed-integers",
+		"body": "Signed integers are represented using two's complement. An integer\nwith `W` bits is declared as: `int<W>`. `W` must be an expression that\nevaluates to a local compile-time known (see Section\n18.1) value that is a non-negative integer. Note\nthat `int<W>` type refers to both cases of `int<W>` and\n`int<(expression)>` where the width is a local compile-time known\nvalue.\n\nBits within an integer are numbered from `0` to `W-1`. Bit `0`\nis the least significant, and bit `W-1` is the sign bit."
+	},
+	"varbit": {
+		"title": "7.1.6.4. Dynamically-sized bit-strings",
+		"section": "7.1.6.4",
+		"anchor": "sec-dynamically-sized-integers",
+		"body": "Some network protocols use fields whose size is only known at runtime\n(e.g., IPv4 options). To support restricted manipulations of such\nvalues, P4 provides a special bit-string type whose size is set at\nruntime, called a `varbit`.\n\nThe type `varbit<W>` denotes a bit-string with a width of at most `W`\nbits, where `W` is a local compile-time known value (see Section\n18.1) that is a non-negative integer. For\nexample, the type `varbit<120>` denotes the type of bit-string values\nthat may have between 0 and 120 bits. Most operations that are\napplicable to fixed-size bit-strings (unsigned numbers) cannot be\nperformed on dynamically sized bit-strings. Note that `varbit<W>`\ntype refers to both cases of `varbit<W>` and `varbit<(expression)>`\nwhere the width is a compile-time known value."
+	},
+	"bool": {
+		"title": "7.1.4. The Boolean type",
+		"section": "7.1.4",
+		"anchor": "sec-bool-type",
+		"body": "The Boolean type `bool` contains just two values, `false` and `true`.\nBoolean values are not integers or bit-strings.\n\n<h4"
+	},
+	"error": {
+		"title": "7.1.2. The error type",
+		"section": "7.1.2",
+		"anchor": "sec-the-error-type",
+		"body": "The error type contains opaque distinct values that can be used to signal\nerrors. It is written as `error`. New elements of the error type\nare defined with the syntax:\n\nAll elements of the `error` type are inserted into the `error`\nnamespace, irrespective of the place where an error is\ndefined. `error` is similar to an enumeration (`enum`)\ntype in other languages. A program can contain multiple `error` declarations, which\nthe compiler will merge together. It is an error to declare the same\nidentifier multiple times. Expressions of type `error` are\ndescribed in Section 8.2."
+	},
+	"string": {
+		"title": "7.1.5. Strings",
+		"section": "7.1.5",
+		"anchor": "sec-string-type",
+		"body": "The type `string` represents strings. There are no operations on\nstring values; one cannot declare variables with a `string` type.\nParameters with type `string` can be only directionless (see Section\n6.8). P4 does not support string manipulation\nin the dataplane; the `string` type is only allowed for describing\ncompile-time known values (i.e., string literals, as discussed in\nSection 6.4.3.3). Even so, the string type is useful,\nfor example, in giving the type signature for extern functions such as\nthe following:\n\n```p4\nextern void log(string message);\n```\n \nAs another example, the following annotation indicates that the specified\nname should be used for a given table in the generated control-plane API:"
+	},
+	"void": {
+		"title": "7.1.1. The void type",
+		"section": "7.1.1",
+		"anchor": "sec-the-void-type",
+		"body": "The void type is written `void`. It contains no values. It is\nnot included in the production rule `baseType` as it can only appear in few\nrestricted places in P4 programs.\n\n<h4"
+	},
+	"tuple": {
+		"title": "7.2.6. Tuple types",
+		"section": "7.2.6",
+		"anchor": "sec-tuple-types",
+		"body": "A tuple is similar to a `struct`, in that it holds multiple values.\nThe type of tuples with n component types `T1`,…,`Tn` is written as\n\n```p4\ntuple<T1,/* more fields omitted */,Tn>\n```"
+	},
+	"list": {
+		"title": "7.2.7. List types",
+		"section": "7.2.7",
+		"anchor": "sec-list-types",
+		"body": "A list holds zero or more values, where every element must have the\nsame type. The type of a list where all elements have type `T` is\nwritten as\n\n```p4\nlist<T>\n```"
+	},
+	"extern": {
+		"title": "7.2.10.2. Extern objects",
+		"section": "7.2.10.2",
+		"anchor": "sec-extern-objects",
+		"body": "An extern object declaration declares an object and all methods that\ncan be invoked to perform computations and to alter the state of the\nobject. Extern object declarations can also optionally declare\nconstructor methods; these must have the same name as the enclosing `extern`\ntype, no type parameters, and no return type. Extern declarations may\nonly appear as allowed by the architecture model and may be specific\nto a target.\n\nFor example, the P4 core library introduces two extern objects `packet_in`\nand `packet_out` used for manipulating packets\n(see Sections 13.8 and 16). Here\nis an example showing how the methods of these objects can be invoked\non a packet:"
+	},
+	"package": {
+		"title": "7.2.13. Package types",
+		"section": "7.2.13",
+		"anchor": "sec-pkg-types",
+		"body": "A package type describes the signature of a package.\n\nAll parameters of a package are evaluated at compilation time, and in\nconsequence they must all be directionless (they cannot be `in`, `out`,\nor `inout`). Otherwise package types are very similar to\nparser type declarations. Packages can only be instantiated; there are\nno runtime behaviors associated with them."
+	},
+	"if": {
+		"title": "12.6. Conditional statement",
+		"section": "12.6",
+		"anchor": "sec-cond-stmt",
+		"body": "The conditional statement uses standard syntax and semantics familiar from many programming languages.\n\nHowever, the condition expression in P4 is required to be a Boolean\n(and not an integer)."
+	},
+	"else": {
+		"title": "12.6. Conditional statement",
+		"section": "12.6",
+		"anchor": "sec-cond-stmt",
+		"body": "The conditional statement uses standard syntax and semantics familiar from many programming languages.\n\nHowever, the condition expression in P4 is required to be a Boolean\n(and not an integer)."
+	},
+	"switch": {
+		"title": "12.7. Switch statement",
+		"section": "12.7",
+		"anchor": "sec-switch-stmt",
+		"body": "The `switch` statement can only be used within `control` blocks.\n\nThe `nonBraceExpression` is the same as `expression` as defined in\nSection 8, except it does not include any cases that can\nbegin with a left brace `{` character, to avoid syntactic ambiguity\nwith a block statement."
+	},
+	"return": {
+		"title": "12.4. Return statement",
+		"section": "12.4",
+		"anchor": "sec-return-stmt",
+		"body": "The `return` statement immediately terminates the execution of the\n`action`, `function` or `control` containing it. `return` statements\nare not allowed within parsers. `return` statements followed by an\nexpression are only allowed within functions that return values; in\nthis case the type of the expression must match the return type of the\nfunction. Any copy-out behavior due to direction `out` or `inout`\nparameters of the enclosing `action`, `function`, or `control` are\nstill performed after the execution of the `return` statement. See\nSection 6.8 for details on copy-out behavior.\n\n<h3"
+	},
+	"exit": {
+		"title": "12.5. Exit statement",
+		"section": "12.5",
+		"anchor": "sec-exit-stmt",
+		"body": "The `exit` statement immediately terminates the execution of all\nthe blocks currently executing: the current `action` (if invoked\nwithin an `action`), the current `control`, and all its\ncallers. `exit` statements are not allowed within parsers or\nfunctions.\n\nAny copy-out behavior due to direction `out` or `inout` parameters of\nthe enclosing `action` or `control`, and all of its callers, are still\nperformed after the execution of the `exit` statement. See Section\n6.8 for details on copy-out behavior."
+	},
+	"const": {
+		"title": "11.1. Constants",
+		"section": "11.1",
+		"anchor": "sec-constants",
+		"body": "Constant values are defined with the syntax:\n\nSuch a declaration introduces a constant whose value has the specified type. The\nfollowing are all legal constant declarations:"
+	},
+	"in": {
+		"title": "15. Parameterization",
+		"section": "15",
+		"anchor": "sec-parameterization",
+		"body": "In order to support libraries of useful P4 components, both `parser`s\nand `control` blocks can be additionally parameterized through the\nuse of constructor parameters.\n\nConsider again the parser declaration syntax:"
+	},
+	"out": {
+		"title": "15. Parameterization",
+		"section": "15",
+		"anchor": "sec-parameterization",
+		"body": "In order to support libraries of useful P4 components, both `parser`s\nand `control` blocks can be additionally parameterized through the\nuse of constructor parameters.\n\nConsider again the parser declaration syntax:"
+	},
+	"inout": {
+		"title": "15. Parameterization",
+		"section": "15",
+		"anchor": "sec-parameterization",
+		"body": "In order to support libraries of useful P4 components, both `parser`s\nand `control` blocks can be additionally parameterized through the\nuse of constructor parameters.\n\nConsider again the parser declaration syntax:"
+	},
+	"abstract": {
+		"title": "Abstract methods",
+		"anchor": "sec-abstract-methods",
+		"body": "Typical extern object methods are built-in, and are implemented by the\ntarget architecture. P4 programmers can only call such methods.\n\nHowever, some types of extern objects may provide methods that can be\nimplemented by the P4 programmers. Such methods are described with\nthe `abstract` keyword prior to the method definition. Here is an\nexample:"
+	},
+	"isValid": {
+		"title": "8.17. Operations on headers",
+		"section": "8.17",
+		"anchor": "sec-ops-on-hdrs",
+		"body": "Headers provide the same operations as `struct`s. Assignment between\nheaders also copies the “validity” header bit.\n\nIn addition, headers support the following methods:"
+	},
+	"setValid": {
+		"title": "8.17. Operations on headers",
+		"section": "8.17",
+		"anchor": "sec-ops-on-hdrs",
+		"body": "Headers provide the same operations as `struct`s. Assignment between\nheaders also copies the “validity” header bit.\n\nIn addition, headers support the following methods:"
+	},
+	"setInvalid": {
+		"title": "8.17. Operations on headers",
+		"section": "8.17",
+		"anchor": "sec-ops-on-hdrs",
+		"body": "Headers provide the same operations as `struct`s. Assignment between\nheaders also copies the “validity” header bit.\n\nIn addition, headers support the following methods:"
+	},
+	"push_front": {
+		"title": "8.18. Operations on header stacks",
+		"section": "8.18",
+		"anchor": "sec-expr-hs",
+		"body": "A header stack is a fixed-size array of headers with the same\ntype. The valid elements of a header stack need not be contiguous. P4\nprovides a set of computations for manipulating header stacks. A\nheader stack `hs` of type `h[n]` can be understood in terms of\nthe following pseudocode:\n\n```p4\n// type declaration\nstruct hs_t {\n  bit<32> nextIndex;\n  bit<32> size;\n  h[n] data;  // Ordinary array\n}\n\n// instance declaration and initialization\nhs_t hs;\nhs.nextIndex = 0;\nhs.size = n;\n```\n \nIntuitively, a header stack can be thought of as a struct containing\nan ordinary array of headers `hs` and a counter `nextIndex`\nthat can be used to simplify the construction of parsers for header\nstacks, as discussed below. The `nextIndex` counter is initialized\nto `0`."
+	},
+	"pop_front": {
+		"title": "8.18. Operations on header stacks",
+		"section": "8.18",
+		"anchor": "sec-expr-hs",
+		"body": "A header stack is a fixed-size array of headers with the same\ntype. The valid elements of a header stack need not be contiguous. P4\nprovides a set of computations for manipulating header stacks. A\nheader stack `hs` of type `h[n]` can be understood in terms of\nthe following pseudocode:\n\n```p4\n// type declaration\nstruct hs_t {\n  bit<32> nextIndex;\n  bit<32> size;\n  h[n] data;  // Ordinary array\n}\n\n// instance declaration and initialization\nhs_t hs;\nhs.nextIndex = 0;\nhs.size = n;\n```\n \nIntuitively, a header stack can be thought of as a struct containing\nan ordinary array of headers `hs` and a counter `nextIndex`\nthat can be used to simplify the construction of parsers for header\nstacks, as discussed below. The `nextIndex` counter is initialized\nto `0`."
+	},
+	"minSizeInBits": {
+		"title": "9. Compile-time size determination",
+		"section": "9",
+		"anchor": "sec-minsizeinbits",
+		"body": "The method calls `minSizeInBits`, `minSizeInBytes`, `maxSizeInBits`,\nand `maxSizeInBytes` can be applied to certain expressions. These\nmethod calls return the minimum (or maximum) size in bits (or bytes) required to\nstore the expression. Thus, the result type of these methods has type\n`int`. Except in certain situations involving type variables,\ndiscussed below, these method calls produce local compile-time known\nvalues; otherwise they produce compile-time known values. None of\nthese methods evaluate the expression that is the receiver of the\nmethod call, so it may be invalid (e.g., an out-of-bounds header stack\naccess).\n\nThe method `minSizeInBytes` returns the result of\n`minSizeInBits` rounded up to the next whole number of bytes.\nIn other words, for any expression `e`,\n`e.minSizeInBytes()` is equal to `(e.minSizeInBits() + 7) >> 3`."
+	},
+	"minSizeInBytes": {
+		"title": "9. Compile-time size determination",
+		"section": "9",
+		"anchor": "sec-minsizeinbits",
+		"body": "The method calls `minSizeInBits`, `minSizeInBytes`, `maxSizeInBits`,\nand `maxSizeInBytes` can be applied to certain expressions. These\nmethod calls return the minimum (or maximum) size in bits (or bytes) required to\nstore the expression. Thus, the result type of these methods has type\n`int`. Except in certain situations involving type variables,\ndiscussed below, these method calls produce local compile-time known\nvalues; otherwise they produce compile-time known values. None of\nthese methods evaluate the expression that is the receiver of the\nmethod call, so it may be invalid (e.g., an out-of-bounds header stack\naccess).\n\nThe method `minSizeInBytes` returns the result of\n`minSizeInBits` rounded up to the next whole number of bytes.\nIn other words, for any expression `e`,\n`e.minSizeInBytes()` is equal to `(e.minSizeInBits() + 7) >> 3`."
+	},
+	"action_run": {
+		"title": "12.7.1. Switch statement with `action_run` expression",
+		"section": "12.7.1",
+		"anchor": "sec-switch-statement-with-action_run-expression",
+		"body": "For this variant of `switch` statement, the expression must be of the\nform `t.apply().action_run`, where `t` is the name of a table (see\nSection 14.2.2). All switch labels must be names of\nactions of the table `t`, or `default`.\n\n```p4\nswitch (t.apply().action_run) {\n   action1:          // fall-through to action2:\n   action2: { /* body omitted */ }\n   action3: { /* body omitted */ }  // no fall-through from action2 to action3 labels\n   default: { /* body omitted */ }\n}\n```\n \nNote that the `default` label of the `switch` statement is used to\nmatch on the kind of action executed, no matter whether there was a\ntable hit or miss. The `default` label does not indicate that the\ntable missed and the `default_action` was executed."
+	},
+	"name": {
+		"title": "18.3.2. Annotations controlling naming",
+		"section": "18.3.2",
+		"anchor": "sec-name-annotations",
+		"body": "Control plane-related annotations (Section\n20.3.3) can alter the names exposed to\nthe control plane in the following ways.\n\n- \nThe `@hidden` annotation hides a controllable entity from the\ncontrol plane. This is the only case in which a controllable entity\nis not required to have a unique, fully-qualified name."
+	}
+}

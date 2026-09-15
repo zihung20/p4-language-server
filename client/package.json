@@ -1,0 +1,9 @@
+{
+  "name": "p4-language-client",
+  "version": "0.2.0",
+  "private": true,
+  "main": "./src/extension.ts",
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  }
+}
