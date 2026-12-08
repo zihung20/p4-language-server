@@ -1,0 +1,7 @@
+[
+  {
+    "name": "field_list",
+    "description": "Name a field list for resubmit, recirculate or clone preservation",
+    "snippet": "field_list(${1:0})"
+  }
+]

@@ -1,6 +1,3 @@
 {
-	// Merge the real compiler's errors on save. Needs `p4c-bm2-ss` on PATH;
-	// the feature stays silently disabled when there is no compiler.
-	"p4.compiler.enable": true,
-	"p4.compiler.path": "p4c-bm2-ss"
+  "p4.trace": true
 }

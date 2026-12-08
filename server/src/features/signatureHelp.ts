@@ -1,15 +1,12 @@
-import {
-	MarkupKind,
-	type ParameterInformation,
-	type SignatureHelp,
-	type SignatureInformation
-} from 'vscode-languageserver';
+import { MarkupKind, type ParameterInformation, type SignatureHelp, type SignatureInformation } from 'vscode-languageserver';
 import { T, type Token } from '../lexer/token.js';
-import type * as ast from '../parser/ast.js';
+import type * as ast from '../parser/ast/index.js';
 import type { Analysis } from '../analysis/analyzer.js';
 import { referenceAt } from '../analysis/locate.js';
+import { typeLabel } from '../analysis/render.js';
 import type { Sym } from '../analysis/model.js';
-import { curatedDoc } from '../docs/v1model.js';
+import { curatedDoc } from '../knowledge/builtinDocs.js';
+import type { Cursor } from './cursor.js';
 
 /**
  * Shows the parameter list while an argument is being typed.
@@ -18,16 +15,16 @@ import { curatedDoc } from '../docs/v1model.js';
  * `in` wrong is a compile error with an unhelpful message, so the direction is
  * shown alongside each parameter rather than only its type.
  */
-export function computeSignatureHelp(
-	analysis: Analysis,
-	tokens: readonly Token[],
-	offset: number
-): SignatureHelp | undefined {
+export function computeSignatureHelp({ analysis, tokens, offset }: Cursor): SignatureHelp | undefined {
 	const call = findEnclosingCall(tokens, offset);
-	if (!call) return undefined;
+	if (!call) {
+		return undefined;
+	}
 
 	const symbol = calleeSymbol(analysis, call.calleeEnd);
-	if (!symbol?.params) return undefined;
+	if (!symbol?.params) {
+		return undefined;
+	}
 
 	const parameters: ParameterInformation[] = symbol.params.map((param) => ({
 		label: renderParameter(param),
@@ -38,11 +35,15 @@ export function computeSignatureHelp(
 
 	const documentation = (() => {
 		const parts: string[] = [];
-		if (symbol.doc) parts.push(symbol.doc);
-		const curated = curatedDoc(symbol.name, symbol.owner?.name);
+		if (symbol.doc) {
+			parts.push(symbol.doc);
+		}
+		const curated = curatedDoc(analysis, symbol.name, symbol.owner?.name);
 		if (curated) {
 			parts.push(curated.summary);
-			if (curated.note) parts.push(curated.note);
+			if (curated.note) {
+				parts.push(curated.note);
+			}
 		}
 		return parts.length > 0 ? { kind: MarkupKind.Markdown, value: parts.join('\n\n') } : undefined;
 	})();
@@ -62,31 +63,20 @@ export function computeSignatureHelp(
 
 function renderParameter(param: ast.Parameter): string {
 	const direction = param.direction === 'none' ? '' : `${param.direction} `;
-	return `${direction}${typeNodeText(param.type)} ${param.name.text}`;
+	return `${direction}${typeLabel(param.type)} ${param.name.text}`;
 }
+
+const DIRECTION_NOTES: Record<Exclude<ast.Parameter['direction'], 'none'>, string> = {
+	in: 'Read-only: the callee cannot change it.',
+	out: 'Write-only: its value on entry is undefined, and the callee must assign it.',
+	inout: 'Read and written: changes are visible to the caller.'
+};
 
 function paramDocumentation(param: ast.Parameter) {
-	if (param.direction === 'none') return undefined;
-	const text =
-		param.direction === 'in'
-			? 'Read-only: the callee cannot change it.'
-			: param.direction === 'out'
-				? 'Write-only: its value on entry is undefined, and the callee must assign it.'
-				: 'Read and written: changes are visible to the caller.';
-	return { kind: MarkupKind.Markdown, value: text };
-}
-
-function typeNodeText(node: ast.TypeNode): string {
-	switch (node.kind) {
-		case 'BaseType': return node.size ? `${node.name}<…>` : node.name;
-		case 'TypeName': return node.name.text;
-		case 'SpecializedType': return `${typeNodeText(node.base)}<…>`;
-		case 'HeaderStackType': return `${typeNodeText(node.element)}[…]`;
-		case 'TupleType': return 'tuple<…>';
-		case 'ListType': return 'list<…>';
-		case 'DontCareType': return '_';
-		default: return '?';
+	if (param.direction === 'none') {
+		return undefined;
 	}
+	return { kind: MarkupKind.Markdown, value: DIRECTION_NOTES[param.direction] };
 }
 
 interface EnclosingCall {
@@ -106,7 +96,9 @@ function findEnclosingCall(tokens: readonly Token[], offset: number): EnclosingC
 
 	for (let i = tokens.length - 1; i >= 0; i--) {
 		const token = tokens[i]!;
-		if (token.span.start >= offset) continue;
+		if (token.span.start >= offset) {
+			continue;
+		}
 
 		switch (token.kind) {
 			case T.RParen:
@@ -115,7 +107,9 @@ function findEnclosingCall(tokens: readonly Token[], offset: number): EnclosingC
 				break;
 
 			case T.LBracket:
-				if (depth === 0) return undefined;
+				if (depth === 0) {
+					return undefined;
+				}
 				depth--;
 				break;
 
@@ -125,14 +119,20 @@ function findEnclosingCall(tokens: readonly Token[], offset: number): EnclosingC
 					break;
 				}
 				const callee = tokens[i - 1];
-				if (!callee) return undefined;
+				if (!callee) {
+					return undefined;
+				}
 				// A `(` not preceded by a name is a grouping paren or a cast.
-				if (callee.kind !== T.Identifier && callee.kind !== T.Apply) return undefined;
+				if (callee.kind !== T.Identifier && callee.kind !== T.Apply) {
+					return undefined;
+				}
 				return { calleeEnd: callee.span.end, argumentIndex: commas };
 			}
 
 			case T.Comma:
-				if (depth === 0) commas++;
+				if (depth === 0) {
+					commas++;
+				}
 				break;
 
 			case T.Semicolon:
@@ -152,13 +152,19 @@ function calleeSymbol(analysis: Analysis, calleeEnd: number): Sym | undefined {
 	// Ask for the reference just inside the callee name.
 	const reference = referenceAt(analysis, Math.max(0, calleeEnd - 1));
 	const symbol = reference?.symbol;
-	if (!symbol) return undefined;
-	if (symbol.params) return symbol;
+	if (!symbol) {
+		return undefined;
+	}
+	if (symbol.params) {
+		return symbol;
+	}
 
 	// An instance of an extern: the call is really its constructor.
 	if (symbol.type?.kind === 'named') {
 		const target = symbol.type.symbol;
-		if (target.params) return target;
+		if (target.params) {
+			return target;
+		}
 	}
 	return undefined;
 }

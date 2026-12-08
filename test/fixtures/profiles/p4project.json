@@ -1,0 +1,8 @@
+{
+	// One entry, two define sets: two targets.
+	"default": "large",
+	"targets": {
+		"small": { "entries": ["main.p4"], "defines": { "PROFILE_SMALL": "1" } },
+		"large": { "entries": ["main.p4"] }
+	}
+}

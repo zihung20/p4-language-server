@@ -1,27 +1,15 @@
 node_modules/
-out/
 dist/
-*.vsix
+out/
+.cache/
 .vscode-test/
-.test-build/
-
-#.vscode/**
-#.test-build/**
-#client/**
-#server/**
-#test/**
-#tools/**
-#node_modules/**
-#tsconfig*.json
-#esbuild.mjs
-#package-lock.json
-#.gitignore
-#example1.p4
-**/*.map
-
-# The 3.6 MB specification is mined into server/src/docs/spec-docs.json at
-# build time; the HTML itself does not need to ship.
-P4-16-spec-v1.2.5.html
-
-# Packaging output.
 *.vsix
+*.log
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+
+# The 3.6 MB spec is mined into server/src/knowledge/spec-docs.json by
+# `npm run gen:spec-docs`; the HTML itself is not kept.
+P4-16-spec-v1.2.5.html
+.DS_Store
+.claude/settings.local.json

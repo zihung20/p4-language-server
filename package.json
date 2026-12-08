@@ -1,12 +1,13 @@
 {
   "name": "p4-language-extension",
   "displayName": "P4 Language",
-  "description": "Language server for P4_16: semantic highlighting, parser-state-aware completion, spec hover docs, go-to-definition, and P4-specific lints.",
-  "version": "0.2.0",
+  "description": "P4_16 language server that reads every file through its target's main.p4: multi-target projects (bmv2, Tofino), cross-file navigation, architecture packs and pack rules.",
+  "version": "0.3.0",
   "license": "Apache-2.0",
-  "publisher": "feroxhosting",
+  "publisher": "zihung20",
   "engines": {
-    "vscode": "^1.90.0"
+    "vscode": "^1.146.0",
+    "node": ">=24"
   },
   "categories": [
     "Programming Languages",
@@ -33,23 +34,20 @@
     "url": "https://github.com/wqrld/p4-vscode/issues"
   },
   "homepage": "https://github.com/wqrld/p4-vscode#readme",
+  "type": "module",
   "main": "./dist/client.js",
   "activationEvents": [
-    "onLanguage:p4"
+    "workspaceContains:**/*.p4",
+    "workspaceContains:p4project.json"
   ],
   "private": true,
-  "workspaces": [
-    "client",
-    "server"
-  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "Running the p4c compiler is disabled in an untrusted workspace, since `p4.compiler.path` and `p4.compiler.args` name a program to execute. Everything else -- highlighting, completion, navigation and the built-in diagnostics -- works unchanged.",
+      "description": "In an untrusted workspace the compiler never runs and the workspace's .p4packs/ folder (which can contain rule code) is not loaded. Everything else works.",
       "restrictedConfigurations": [
-        "p4.compiler.enable",
-        "p4.compiler.path",
-        "p4.compiler.args"
+        "p4.compiler.enabled",
+        "p4.packs"
       ]
     },
     "virtualWorkspaces": {
@@ -69,31 +67,31 @@
           ".p4",
           ".p4p"
         ],
-        "configuration": "./language-configuration.json"
+        "configuration": "./language/language-configuration.json"
       }
     ],
     "grammars": [
       {
         "language": "p4",
         "scopeName": "source.p4",
-        "path": "./syntaxes/p4.tmLanguage.json"
+        "path": "./language/p4.tmLanguage.json"
       }
     ],
     "snippets": [
       {
         "language": "p4",
-        "path": "./snippets/p4.code-snippets"
+        "path": "./language/p4.code-snippets"
       }
     ],
     "semanticTokenTypes": [
       {
         "id": "parserState",
-        "superType": "label",
+        "superType": "function",
         "description": "A P4 parser state."
       },
       {
         "id": "table",
-        "superType": "struct",
+        "superType": "variable",
         "description": "A P4 match-action table."
       },
       {
@@ -137,35 +135,16 @@
         "description": "Excluded by the preprocessor."
       }
     ],
-    "semanticTokenScopes": [
-      {
-        "language": "p4",
-        "scopes": {
-          "parserState": [
-            "entity.name.label.p4"
-          ],
-          "table": [
-            "entity.name.type.table.p4"
-          ],
-          "action": [
-            "entity.name.function.action.p4"
-          ],
-          "matchKind": [
-            "support.constant.match-kind.p4"
-          ],
-          "type.header": [
-            "entity.name.type.header.p4"
-          ],
-          "type.structType": [
-            "entity.name.type.struct.p4"
-          ]
-        }
-      }
-    ],
     "configuration": {
       "type": "object",
       "title": "P4 Language",
       "properties": {
+        "p4.target": {
+          "scope": "resource",
+          "type": "string",
+          "default": "",
+          "description": "The active target. Empty: the `default` in p4project.json, else the first target found."
+        },
         "p4.includePaths": {
           "scope": "resource",
           "type": "array",
@@ -173,7 +152,63 @@
             "type": "string"
           },
           "default": [],
-          "description": "Extra directories searched when resolving #include directives. The current file's directory and the bundled p4include/ directory are always searched."
+          "description": "Extra folders searched for #include <...>, before the pack's and the bundled library."
+        },
+        "p4.defines": {
+          "scope": "resource",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "Macros defined for every unit, like -D on the compiler command line. Per-target defines go in p4project.json."
+        },
+        "p4.exclude": {
+          "scope": "resource",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/node_modules/**",
+            "**/.git/**",
+            "**/build/**",
+            "**/testdata/**"
+          ],
+          "description": "Globs skipped when scanning for P4 files and entries."
+        },
+        "p4.maxAutoEntries": {
+          "scope": "resource",
+          "type": "number",
+          "default": 20,
+          "description": "Most entries auto-detect accepts; past this, add a p4project.json."
+        },
+        "p4.packs": {
+          "scope": "machine-overridable",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra folders holding packs (a pack folder, or a folder of packs)."
+        },
+        "p4.compiler.enabled": {
+          "scope": "resource",
+          "type": "boolean",
+          "default": true,
+          "description": "Run the pack's compiler on save, when it is installed."
+        },
+        "p4.compiler.allTargets": {
+          "scope": "resource",
+          "type": "boolean",
+          "default": false,
+          "description": "On save, compile under every target that reaches the file, not only the active one."
+        },
+        "p4.diagnostics.allTargets": {
+          "scope": "resource",
+          "type": "boolean",
+          "default": false,
+          "description": "Also show errors that only another target produces, prefixed with its name."
         },
         "p4.maxNumberOfProblems": {
           "scope": "resource",
@@ -193,39 +228,45 @@
           "default": true,
           "description": "Report headers that are parsed but never emitted, unguarded reads of possibly-invalid headers, and deparser emit-order problems."
         },
-        "p4.compiler.enable": {
+        "p4.rules": {
           "scope": "resource",
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "info",
+                  "warning",
+                  "error"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "severity": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "info",
+                      "warning",
+                      "error"
+                    ]
+                  }
+                },
+                "additionalProperties": true
+              }
+            ]
+          },
+          "default": {},
+          "markdownDescription": "Severity per rule id, or an object with `severity` and the rule's parameters, e.g. `{ \"tna/condition-width\": { \"severity\": \"error\", \"limitBits\": 40 } }`."
+        },
+        "p4.logTimings": {
+          "scope": "window",
           "type": "boolean",
           "default": false,
-          "description": "Also run the real p4c compiler and merge its errors into the problem list. Stays disabled automatically when the compiler is not installed."
-        },
-        "p4.compiler.path": {
-          "scope": "resource",
-          "type": "string",
-          "default": "p4c-bm2-ss",
-          "description": "Path to the p4c executable."
-        },
-        "p4.compiler.args": {
-          "scope": "resource",
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [
-            "--p4v",
-            "16"
-          ],
-          "description": "Extra arguments passed to the p4c executable."
-        },
-        "p4.compiler.runOn": {
-          "scope": "resource",
-          "type": "string",
-          "enum": [
-            "save",
-            "never"
-          ],
-          "default": "save",
-          "description": "When to invoke the p4c compiler."
+          "description": "Log how long each diagnostics run takes, in the P4 output channel."
         },
         "p4.trace.server": {
           "scope": "window",
@@ -239,22 +280,93 @@
           "description": "Trace the communication between VS Code and the P4 language server."
         }
       }
-    }
+    },
+    "commands": [
+      {
+        "command": "p4.selectTarget",
+        "title": "Select Target",
+        "category": "P4"
+      },
+      {
+        "command": "p4.showIncludeChain",
+        "title": "Show Include Chain",
+        "category": "P4"
+      },
+      {
+        "command": "p4.showFlattenedUnit",
+        "title": "Show Flattened Unit",
+        "category": "P4"
+      },
+      {
+        "command": "p4.showSymbolAtCursor",
+        "title": "Show Symbol at Cursor",
+        "category": "P4"
+      },
+      {
+        "command": "p4.showServerLog",
+        "title": "Show Server Log",
+        "category": "P4"
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": "p4project.json",
+        "url": "./schemas/p4project.schema.json"
+      }
+    ]
   },
   "scripts": {
-    "vscode:prepublish": "node esbuild.mjs --production",
-    "build": "node esbuild.mjs",
-    "watch": "node esbuild.mjs --watch",
-    "check-types": "tsc -p client --noEmit && tsc -p server --noEmit",
-    "gen:docs": "node tools/gen-spec-docs.mjs",
-    "test": "node tools/run-tests.mjs",
-    "package": "vsce package"
+    "vscode:prepublish": "node tools/build.ts --production",
+    "build": "node tools/build.ts",
+    "watch": "node tools/build.ts --watch",
+    "typecheck": "tsc -p client && tsc -p server && tsc -p test && tsc -p tools",
+    "lint": "eslint .",
+    "lint:deps": "depcruise server/src client/src shared --config .dependency-cruiser.js",
+    "lint:comments": "node tools/check-comments.ts",
+    "lint:docs": "node tools/check-doc-paths.ts",
+    "lint:unused": "knip",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "node --import tsx --test \"test/unit/**/*.test.ts\"",
+    "test:watch": "node --import tsx --test --watch \"test/unit/**/*.test.ts\"",
+    "test:e2e": "npm run build && node --import tsx --test \"test/e2e/**/*.test.ts\"",
+    "fetch:p4c": "sh tools/fetch-p4c.sh",
+    "test:conformance": "node --import tsx test/conformance/conformance.ts",
+    "bench": "node --import tsx test/bench/bench.ts",
+    "gen:spec-docs": "node tools/gen-spec-docs.ts",
+    "screenshots": "npm run build && node tools/screenshots.ts",
+    "check": "npm run typecheck && npm run lint && npm run lint:deps && npm run lint:comments && npm run lint:docs && npm run lint:unused && npm run format:check && npm test",
+    "package": "vsce package --no-dependencies --changelog-path docs/changelog.md",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "@types/vscode": "1.90",
-    "@vscode/vsce": "^3.2.0",
+    "@types/node": "^24.19.4",
+    "@types/picomatch": "^4.0.3",
+    "@types/vscode": "1.146",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "dependency-cruiser": "^18.9.0",
     "esbuild": "^0.28.2",
-    "typescript": "^5.6.0"
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.14.0",
+    "jsonc-parser": "^3.3.1",
+    "knip": "^6.49.0",
+    "mermaid": "^12.4.0",
+    "picomatch": "^4.0.7",
+    "playwright-core": "^1.65.1",
+    "prettier": "^3.10.1",
+    "shiki": "^4.6.0",
+    "tinyglobby": "^0.2.17",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitepress": "^1.6.4",
+    "vscode-languageclient": "^12.0.0",
+    "vscode-languageserver": "^11.0.2",
+    "vscode-languageserver-protocol": "^3.18.7",
+    "vscode-languageserver-textdocument": "^1.0.16",
+    "vscode-uri": "^3.2.0"
   }
 }

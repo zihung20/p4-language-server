@@ -1,0 +1,19 @@
+{
+  "id": "tna",
+  "targetName": "tofino",
+  "detect": {
+    "includes": ["tna.p4", "t2na.p4"]
+  },
+  "includePaths": ["p4include"],
+  "defines": {
+    "__TARGET_TOFINO__": "1"
+  },
+  "compiler": {
+    "command": ["bf-p4c", "${defines}", "${includePaths}", "-o", "${tmp}", "${entry}"],
+    "enabledByDefault": false,
+    "errorFormats": [
+      "^(?<file>.+?)\\((?<line>\\d+)\\):\\s*(?:\\[[^\\]]*\\]\\s*)?(?<severity>error|warning)\\s*:?\\s*(?<message>.*)$",
+      "^(?<file>[^:\\s][^:]*):(?<line>\\d+):(?<col>\\d+):\\s*(?<severity>error|warning):\\s*(?<message>.*)$"
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+{
+	// A project of its own inside a parent folder.
+	"targets": { "repo": { "entries": ["main.p4"] } }
+}

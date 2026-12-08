@@ -1,20 +1,13 @@
-.vscode/**
-.test-build/**
-client/**
-server/**
-test/**
-tools/**
-node_modules/**
-tsconfig*.json
-esbuild.mjs
-package-lock.json
-.gitignore
-example1.p4
-**/*.map
-
-# The 3.6 MB specification is mined into server/src/docs/spec-docs.json at
-# build time; the HTML itself does not need to ship.
-P4-16-spec-v1.2.5.html
-
-# Packaging output.
-*.vsix
+# Allow-list: ship only what the extension needs at runtime.
+**
+!dist/*.js
+!packs/**
+!stdlib/**
+!language/**
+!schemas/**
+!icon.png
+!package.json
+!README.md
+!docs/changelog.md
+!LICENSE
+!NOTICE

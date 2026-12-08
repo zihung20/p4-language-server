@@ -1,9 +1,5 @@
 {
   "extends": "../tsconfig.base.json",
-  "compilerOptions": {
-    "types": ["node", "vscode"],
-    "rootDir": "src",
-    "outDir": "out"
-  },
-  "include": ["src/**/*.ts"]
+  "compilerOptions": { "types": ["node", "vscode"] },
+  "include": ["src/**/*.ts", "../shared/**/*.ts"]
 }

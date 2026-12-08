@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "P4 project",
+  "type": "object",
+  "required": ["targets"],
+  "properties": {
+    "default": { "type": "string", "description": "Target active when the folder opens." },
+    "exclude": { "type": "array", "items": { "type": "string" }, "description": "Globs skipped when scanning." },
+    "targets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["entries"],
+        "properties": {
+          "pack": { "type": "string", "description": "Pack id, e.g. v1model or tna. Detected from the entries when omitted." },
+          "entries": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Globs of the main.p4 files compiled for this target."
+          },
+          "defines": { "type": "object", "additionalProperties": { "type": "string" }, "description": "-D macros for this target." },
+          "compiler": {
+            "type": "object",
+            "properties": {
+              "wrapper": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Command prefix, e.g. [\"docker\", \"compose\", \"exec\", \"-T\", \"dev\"]."
+              },
+              "pathMap": {
+                "type": "object",
+                "additionalProperties": { "type": "string" },
+                "description": "Host path prefix → path inside the wrapper."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

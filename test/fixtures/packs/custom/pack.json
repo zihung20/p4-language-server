@@ -1,0 +1,1 @@
+{ "id": "custom", "targetName": "custom", "detect": { "includes": ["custom.p4"] }, "rules": "rules.js" }

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "client/src/extension.ts",
+    "server/src/lsp/server.ts",
+    "test/**/*.ts",
+    "tools/*.ts",
+    "docs/.vitepress/theme/renderMermaid.ts",
+    "docs/.vitepress/data/*.data.ts"
+  ],
+  "project": ["server/src/**/*.ts", "client/src/**/*.ts", "shared/**/*.ts", "test/**/*.ts", "tools/**/*.ts", "docs/.vitepress/**/*.ts"],
+  "ignoreExportsUsedInFile": true
+}

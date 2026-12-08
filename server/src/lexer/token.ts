@@ -22,7 +22,9 @@ export enum T {
 	Apply,
 	Bit,
 	Bool,
+	Break,
 	Const,
+	Continue,
 	Control,
 	Default,
 	Else,
@@ -31,6 +33,7 @@ export enum T {
 	Exit,
 	Extern,
 	False,
+	For,
 	Header,
 	HeaderUnion,
 	If,
@@ -81,6 +84,10 @@ export enum T {
 
 	// --- operators ---
 	Assign,
+	/** `+=`, `|=`, `|+|=` and the other compound assignments of P4-16 v1.2.5. */
+	CompoundAssign,
+	/** `+:` in an indexed slice `x[base +: width]`. */
+	PlusColon,
 	Plus,
 	Minus,
 	Star,
@@ -133,6 +140,11 @@ export const TOKEN_NAMES: Readonly<Record<T, string>> = {
 	[T.Exit]: 'exit',
 	[T.Extern]: 'extern',
 	[T.False]: 'false',
+	[T.For]: 'for',
+	[T.Break]: 'break',
+	[T.Continue]: 'continue',
+	[T.CompoundAssign]: 'op=',
+	[T.PlusColon]: '+:',
 	[T.Header]: 'header',
 	[T.HeaderUnion]: 'header_union',
 	[T.If]: 'if',
@@ -222,6 +234,9 @@ export const KEYWORDS: ReadonlyMap<string, T> = new Map([
 	['exit', T.Exit],
 	['extern', T.Extern],
 	['false', T.False],
+	['for', T.For],
+	['break', T.Break],
+	['continue', T.Continue],
 	['header', T.Header],
 	['header_union', T.HeaderUnion],
 	['if', T.If],
@@ -253,6 +268,12 @@ export const KEYWORDS: ReadonlyMap<string, T> = new Map([
 	// keyword would make the standard library itself unparseable.
 	['void', T.Void]
 ]);
+
+const KEYWORD_KINDS: ReadonlySet<T> = new Set(KEYWORDS.values());
+
+export function isKeyword(kind: T): boolean {
+	return KEYWORD_KINDS.has(kind);
+}
 
 /** A half-open source range, in UTF-16 code-unit offsets. */
 export interface Span {
@@ -289,7 +310,7 @@ export interface Token {
 	readonly expandedFrom?: MacroExpansion;
 }
 
-export interface MacroExpansion {
+interface MacroExpansion {
 	/** Name of the macro that produced this token. */
 	readonly macro: string;
 	/** Where the macro was `#define`d, so hover and go-to-definition can reach it. */
@@ -304,10 +325,6 @@ export interface IntegerValue {
 	/** True for the `s` (signed) form, as in `16s-10`. */
 	readonly signed: boolean;
 	readonly value: bigint;
-}
-
-export function isKeyword(kind: T): boolean {
-	return kind >= T.Abstract && kind <= T.Void;
 }
 
 /**

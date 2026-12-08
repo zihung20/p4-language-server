@@ -1,0 +1,17 @@
+dist/
+out/
+.cache/
+node_modules/
+stdlib/
+packs/*/p4include/
+test/fixtures/
+test/conformance/known-failures.json
+server/src/knowledge/spec-docs.json
+server/src/knowledge/spec-docs.json
+language/p4.tmLanguage.json
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+docs/changelog.md
+package-lock.json
+.vscode-test/
+docs/public/screenshots/

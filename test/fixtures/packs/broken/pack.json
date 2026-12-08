@@ -1,0 +1,1 @@
+{ "id": "broken", "detect": { "includes": ["broken.p4"] }, "rules": "rules.js" }

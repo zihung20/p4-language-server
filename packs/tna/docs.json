@@ -1,0 +1,69 @@
+{
+  "ingress_intrinsic_metadata_t.ingress_port": {
+    "summary": "The port the packet arrived on. Read-only, set by the parser's intrinsic metadata extraction."
+  },
+  "ingress_intrinsic_metadata_t.ingress_mac_tstamp": {
+    "summary": "Timestamp taken by the ingress MAC when the packet arrived, in nanoseconds."
+  },
+  "ingress_intrinsic_metadata_t.resubmit_flag": { "summary": "Set when this pass is a resubmitted packet." },
+  "ingress_intrinsic_metadata_for_tm_t.ucast_egress_port": {
+    "summary": "Egress port for a unicast packet. Assign this in ingress to forward.",
+    "note": "Tofino's equivalent of v1model's `standard_metadata.egress_spec`. Leaving it unset (and no multicast group) drops the packet unless `bypass_egress` or a mirror applies."
+  },
+  "ingress_intrinsic_metadata_for_tm_t.bypass_egress": {
+    "summary": "Skip the egress pipeline for this packet.",
+    "note": "Egress controls and their metadata never see the packet."
+  },
+  "ingress_intrinsic_metadata_for_tm_t.mcast_grp_a": {
+    "summary": "First multicast group id. Non-zero sends a copy to every port in the group."
+  },
+  "ingress_intrinsic_metadata_for_tm_t.mcast_grp_b": { "summary": "Second multicast group id, replicated independently of `mcast_grp_a`." },
+  "ingress_intrinsic_metadata_for_tm_t.qid": { "summary": "Egress queue the packet is put in." },
+  "ingress_intrinsic_metadata_for_tm_t.copy_to_cpu": { "summary": "Request a copy of the packet to the CPU port." },
+  "ingress_intrinsic_metadata_for_tm_t.rid": {
+    "summary": "Replication id, visible in egress as `egress_rid`; used to tell multicast copies apart."
+  },
+  "ingress_intrinsic_metadata_for_deparser_t.drop_ctl": {
+    "summary": "Drop control. Set bit 0 to drop the packet at the ingress deparser.",
+    "note": "The Tofino way to drop; v1model's `mark_to_drop` has no counterpart."
+  },
+  "ingress_intrinsic_metadata_for_deparser_t.digest_type": { "summary": "Selects which `Digest` the deparser emits to the control plane." },
+  "ingress_intrinsic_metadata_for_deparser_t.mirror_type": {
+    "summary": "Selects which `Mirror` session format the deparser uses; 0 means no mirror."
+  },
+  "ingress_intrinsic_metadata_for_deparser_t.resubmit_type": { "summary": "Selects which `Resubmit` the deparser performs; 0 means none." },
+  "ingress_intrinsic_metadata_from_parser_t.global_tstamp": {
+    "summary": "Global timestamp taken when the packet entered the ingress parser, in nanoseconds."
+  },
+  "ingress_intrinsic_metadata_from_parser_t.parser_err": { "summary": "Bit mask of errors the parser hit." },
+  "egress_intrinsic_metadata_t.egress_port": { "summary": "The port the packet is leaving by. Read-only." },
+  "egress_intrinsic_metadata_t.pkt_length": { "summary": "Packet length in bytes when it entered the traffic manager." },
+  "egress_intrinsic_metadata_t.egress_rid": { "summary": "Replication id of this multicast copy, from the ingress `rid`." },
+  "egress_intrinsic_metadata_t.enq_qdepth": { "summary": "Queue depth when the packet was enqueued, in cells." },
+  "egress_intrinsic_metadata_t.deq_timedelta": { "summary": "Time the packet spent in the queue, in nanoseconds." },
+  "egress_intrinsic_metadata_for_deparser_t.drop_ctl": { "summary": "Drop control. Set bit 0 to drop the packet at the egress deparser." },
+  "Register": {
+    "summary": "Stateful memory indexed by I, read and written only through a `RegisterAction`.",
+    "note": "Unlike v1model's `register`, there is no plain `read`/`write` in the data plane; each access is one RegisterAction run on the stateful ALU."
+  },
+  "RegisterAction": {
+    "summary": "One atomic read-modify-write on a `Register`, run by the stateful ALU.",
+    "note": "Its `apply` body is restricted: a few comparisons and arithmetic ops on the stored value, no table calls."
+  },
+  "Hash": { "summary": "Hash unit; `get(data)` returns a W-bit hash of the fields given." },
+  "Counter": { "summary": "Indexed packet and/or byte counter, read by the control plane." },
+  "Meter": { "summary": "Indexed two-rate three-colour meter; `execute(index)` returns the colour." },
+  "Digest": {
+    "summary": "Sends a struct to the control plane from the ingress deparser.",
+    "note": "Chosen per packet by `ig_dprsr_md.digest_type`."
+  },
+  "Mirror": {
+    "summary": "Mirrors the packet to a session from the deparser.",
+    "note": "Chosen per packet by the deparser metadata's `mirror_type`."
+  },
+  "Pipeline": {
+    "summary": "One Tofino pipe: ingress parser, ingress, ingress deparser, egress parser, egress, egress deparser.",
+    "note": "`Pipeline(IngressParser(), Ingress(), IngressDeparser(), EgressParser(), Egress(), EgressDeparser()) pipe; Switch(pipe) main;`"
+  },
+  "Switch": { "summary": "The top-level Tofino package, holding one to four `Pipeline`s." }
+}
