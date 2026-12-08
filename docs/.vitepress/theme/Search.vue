@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { withBase } from 'vitepress';
 import { onMounted, ref } from 'vue';
 
 const ready = ref(false);
@@ -12,6 +13,7 @@ onMounted(async () => {
 
 <template>
 	<div v-if="ready" class="search">
+		<pagefind-config :bundle-path="withBase('/pagefind/')" :base-url="withBase('/')" />
 		<pagefind-modal-trigger placeholder="Search docs" />
 		<pagefind-modal />
 	</div>

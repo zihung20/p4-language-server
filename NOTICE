@@ -1,5 +1,9 @@
-P4 Language — a Visual Studio Code language server for P4_16
-Copyright 2026 the P4 Language extension authors
+P4 Language Server — a Visual Studio Code language server for P4_16
+Copyright 2026 the P4 Language Server authors
+
+This is a modified version of "P4 Language" by Wqrld
+(https://github.com/wqrld/p4-vscode), Copyright 2026 the P4 Language extension
+authors, licensed under the Apache License, Version 2.0.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.

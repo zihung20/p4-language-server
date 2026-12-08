@@ -1,32 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 — 2026-12-08
+
+The first version on the Marketplace, as P4LS.
 
 Changed
 
-- A project's own packs load only from the folders listed in `packs` in `p4project.json`; a `.p4packs/` folder is no longer read without it.
-- A preprocessor warning, such as `#warning`, has its own code, `preprocessor-warning`. `preprocessor` now covers only errors.
-
-Fixed
-
-- Hover on a macro works in a file with an `#include`, and go to definition on a macro jumps to its `#define`.
-- Creating a file that an `#include` could not find clears the error straight away.
-- Closing a file without saving updates the errors of the other open files.
-
-## 0.4.0 — 2026-12-06
-
-Changed
-
-- Project settings moved from VS Code settings into `p4project.json`, which takes effect on save. See [configuration](/using/configuration).
-- `rules` turns off any problem by its code. See [problems](/using/diagnostics).
+- Project settings moved from VS Code settings into `p4project.json`, which takes effect on save. See [configuration](https://zihung20.github.io/p4-language-server/using/configuration).
+- `rules` turns off any problem by its code. See [problems](https://zihung20.github.io/p4-language-server/using/diagnostics).
 - Packs cover every bundled header (PSA, PNA, eBPF, uBPF, XDP) and are named `<architecture>-<target>`, such as `v1model-bmv2`. `pack.json` is checked against a schema.
 - The picked target is remembered per folder.
 - Templates come only from completion, and only where they fit.
+- A project's own packs load only from the folders listed in `packs` in `p4project.json`; a `.p4packs/` folder is no longer read without it.
+- A preprocessor warning, such as `#warning`, has its own code, `preprocessor-warning`. `preprocessor` now covers only errors.
 
 Added
 
 - Hover shows the comment above a declaration and a constant's value; completion shows pack docs.
-- A `.p4packs/` folder is found in every project of the window.
 
 Fixed
 
@@ -36,6 +26,15 @@ Fixed
 - Overloads, duplicate structs, `~`/`!` widths and `FOO()` macros are read correctly.
 - Rename refuses keywords; a new file named by an `#include` links at once.
 - A failing compile after a save, or a failure while reading settings, is logged instead of stopping the server.
+- Hover on a macro works in a file with an `#include`, and go to definition on a macro jumps to its `#define`.
+- Creating a file that an `#include` could not find clears the error straight away.
+- `error.Name`, as in `verify(ok, error.BadHeader)`, is no longer reported as an unknown name.
+- A parser state without a `transition` is a warning, since `p4c` accepts it.
+- Two packages with the same name but a different number of parameters are accepted, and so is calling `isValid()` on a header with a field of that name.
+- `#include <` in a new file suggests every bundled header, such as `v1model.p4`.
+- `NoAction` is suggested once in a table's `actions`.
+- `verify` outside a parser is reported.
+- Closing a file without saving updates the errors of the other open files.
 
 ## 0.3.0 — 2026-11-28
 

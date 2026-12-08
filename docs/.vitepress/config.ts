@@ -14,12 +14,16 @@ function mermaidFenceAsComponent(md: MarkdownRenderer): void {
 	};
 }
 
+// GitHub Pages serves the site from a subfolder named after the repository.
+const base = process.env.DOCS_BASE ?? '/';
+
 export default defineConfig({
+	base,
 	title: 'P4 Language Server',
 	description: 'A P4-16 language server for VS Code: how to use it and how it is built',
 	srcExclude: ['**/README.md'],
 	cleanUrls: true,
-	head: [['link', { rel: 'icon', href: '/icon.svg' }]],
+	head: [['link', { rel: 'icon', href: `${base}icon.svg` }]],
 	markdown: { config: mermaidFenceAsComponent },
 	vue: { template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith('pagefind-') } } },
 	vite: { plugins: [serveLastSearchIndex(join(import.meta.dirname, 'dist'))] },

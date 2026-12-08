@@ -92,6 +92,12 @@ export class Projects {
 		return [...projectPaths, ...packPaths, ...this.options.files.libraryPaths];
 	}
 
+	/** Folders whose files an `#include` may name; before a first include picks a pack, any pack's. */
+	includableFolders(spec: UnitSpec): string[] {
+		const anyPack = spec.pack ? [] : this.loaded.packs.all().flatMap((pack) => pack.includePaths);
+		return [...this.libraryPaths(spec), ...anyPack];
+	}
+
 	/** The targets of `uri`'s project, or of every project when there is no file or it is in none. */
 	targetsFor(uri: string | undefined): readonly Target[] {
 		const project = uri ? this.projectOf(uri) : undefined;

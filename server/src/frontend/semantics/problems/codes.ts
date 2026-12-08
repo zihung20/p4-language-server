@@ -27,7 +27,7 @@ export const CODES = {
 	'statement-placement': error('A statement where P4 does not allow it, such as `return` in a parser.'),
 	'ambiguous-cast': warning('`(T)` reads as a value in parentheses, but `T` is a type; a cast needs `(T)(x)`.'),
 	'missing-start-state': error('A parser has no `start` state.'),
-	'missing-transition': error('A parser state does not end with a `transition`.'),
+	'missing-transition': warning('A parser state does not end with a `transition`, so it rejects the packet.'),
 	'unreachable-state': warning('No transition leads to this parser state, so it never runs.'),
 	'non-terminating-state': warning('This parser state can never reach `accept` or `reject`.'),
 	'select-no-default': warning('A `select` has no `default` case, so unmatched packets are rejected.'),

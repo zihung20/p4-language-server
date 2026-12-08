@@ -151,8 +151,10 @@ export function addMember(owner: Sym | undefined, member: Sym): void {
 	owner?.memberOrder?.push(member);
 }
 
-/** P4 overloads functions and methods by parameter count. */
+const OVERLOADABLE = new Set<SymbolKind>(['function', 'method', 'package']);
+
+/** P4 also overloads by parameter names and types, which this does not compare. */
 function isOverload(existing: Sym, added: Sym): boolean {
-	const callable = existing.kind === added.kind && (added.kind === 'function' || added.kind === 'method');
+	const callable = existing.kind === added.kind && OVERLOADABLE.has(added.kind);
 	return callable && existing.params?.length !== added.params?.length;
 }

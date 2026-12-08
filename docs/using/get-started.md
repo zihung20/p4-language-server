@@ -20,7 +20,7 @@ it:
 
 ```sh
 npm run package
-code --install-extension p4-language-extension-*.vsix
+code --install-extension p4-language-server-*.vsix
 ```
 
 ## Try it

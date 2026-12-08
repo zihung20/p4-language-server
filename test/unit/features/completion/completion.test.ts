@@ -238,7 +238,7 @@ control C(inout headers hdr) {
 	it('offers actions not already listed, plus NoAction', () => {
 		const offered = labels(control(`        actions = { drop; ${CURSOR} }`));
 		assert.ok(offered.includes('ipv4_forward'));
-		assert.ok(offered.includes('NoAction'));
+		assert.equal(offered.filter((label) => label === 'NoAction').length, 1);
 		assert.ok(!offered.includes('drop'), 'an action already listed should not be offered again');
 	});
 

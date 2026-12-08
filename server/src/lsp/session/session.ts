@@ -116,7 +116,7 @@ export class Session {
 	includeSearchPath(uri: string, analysis: Analysis): string[] {
 		const file = uriToPath(uri);
 		const ownFolder = file ? [path.dirname(file)] : [];
-		return [...ownFolder, ...this.projects.libraryPaths(analysis.unit.spec)];
+		return [...ownFolder, ...this.projects.includableFolders(analysis.unit.spec)];
 	}
 
 	/** Analyses and tokens made before a `p4project.json` changed may use the old projects and packs. */

@@ -188,10 +188,13 @@ function resolveParen(binder: Binder, expr: ast.ParenExpr, scope: Scope, role: R
  * and error members, header stack accessors, and built-in header methods.
  */
 function resolveMember(binder: Binder, expr: ast.MemberExpr, scope: Scope, role: Reference['role']): Type {
+	if (isErrorNamespace(expr.object)) {
+		return resolveErrorConstant(binder, expr.member, scope, role);
+	}
 	const objectType = resolveExpr(binder, expr.object, scope, readOrWrite(role));
-	const namespaced = resolveNamespaceMember(binder, expr, scope, role);
-	if (namespaced) {
-		return namespaced;
+	const enumMember = resolveEnumMember(binder, expr, scope, role);
+	if (enumMember) {
+		return enumMember;
 	}
 	const resolved = resolveAlias(objectType);
 	const symbol = namedSymbol(resolved);
@@ -202,8 +205,22 @@ function resolveMember(binder: Binder, expr: ast.MemberExpr, scope: Scope, role:
 	return resolveDeclaredMember(binder, expr.member, symbol, role);
 }
 
-/** `MyEnum.Value` and `error.NoError` address a type's member namespace. */
-function resolveNamespaceMember(
+/** `error` in `error.NoError`, a keyword that nothing declares. */
+function isErrorNamespace(object: ast.Expr): boolean {
+	return object.kind === 'NameExpr' && object.name.text === 'error';
+}
+
+function resolveErrorConstant(binder: Binder, member: ast.Name, scope: Scope, role: Reference['role']): Type {
+	const errorConstant = lookup(scope, member.text, (symbol) => symbol.kind === 'error');
+	binder.reference(member, errorConstant, 'read');
+	if (role === 'call') {
+		notAMethod(binder, member, 'an error constant');
+	}
+	return { kind: 'error' };
+}
+
+/** `MyEnum.Value`; undefined when the object is no enum. */
+function resolveEnumMember(
 	binder: Binder,
 	expr: ast.MemberExpr,
 	scope: Scope,
@@ -223,14 +240,6 @@ function resolveNamespaceMember(
 			notAMethod(binder, member, 'an enum member');
 		}
 		return found?.type ?? UNKNOWN;
-	}
-	if (expr.object.name.text === 'error' && !objectSymbol) {
-		const errorConstant = lookup(scope, member.text, (symbol) => symbol.kind === 'error');
-		binder.reference(member, errorConstant, 'read');
-		if (role === 'call') {
-			notAMethod(binder, member, 'an error constant');
-		}
-		return { kind: 'error' };
 	}
 	return undefined;
 }
@@ -293,7 +302,9 @@ function resolvePseudoMember(
 		return pseudo.type(resolved.kind === 'stack' ? resolved.element : UNKNOWN);
 	}
 	const builtin = builtinMethodType(member.text, resolved);
-	if (builtin && !symbol?.members?.has(member.text)) {
+	const declared = symbol?.members?.get(member.text);
+	const callsPastField = role === 'call' && declared?.kind === 'field';
+	if (builtin && (!declared || callsPastField)) {
 		binder.reference(member, undefined, 'call');
 		return builtin;
 	}

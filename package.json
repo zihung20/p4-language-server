@@ -1,10 +1,11 @@
 {
-  "name": "p4-language-extension",
-  "displayName": "P4 Language",
-  "description": "P4_16 language server that reads every file through its target's main.p4: multi-target projects (bmv2, Tofino), cross-file navigation, architecture packs and pack rules.",
-  "version": "0.4.0",
+  "name": "p4-language-server",
+  "displayName": "P4LS",
+  "description": "P4_16 for multi-file, multi-target projects: completion, hover, navigation, rename and error checking for BMv2, Tofino and more.",
+  "version": "0.5.1",
   "license": "Apache-2.0",
   "publisher": "zihung20",
+  "preview": true,
   "engines": {
     "vscode": "^1.146.0",
     "node": ">=24"
@@ -28,12 +29,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/wqrld/p4-vscode.git"
+    "url": "https://github.com/zihung20/p4-language-server.git"
   },
   "bugs": {
-    "url": "https://github.com/wqrld/p4-vscode/issues"
+    "url": "https://github.com/zihung20/p4-language-server/issues"
   },
-  "homepage": "https://github.com/wqrld/p4-vscode#readme",
+  "homepage": "https://zihung20.github.io/p4-language-server/",
   "type": "module",
   "main": "./dist/client.js",
   "activationEvents": [
@@ -128,7 +129,7 @@
     ],
     "configuration": {
       "type": "object",
-      "title": "P4 Language",
+      "title": "P4 Language Server",
       "properties": {
         "p4.diagnostics.allTargets": {
           "scope": "window",

@@ -38,13 +38,21 @@ function enclosingBody(scope: Scope): ScopeKind | undefined {
  * meaningful in a function.
  */
 function checkStatementPlacement(binder: Binder, stmt: ast.Stmt, scope: Scope): void {
-	const message = placementProblem(stmt, enclosingBody(scope));
+	const message = placementProblem(stmt, scope);
 	if (message) {
 		binder.report(stmt.span, message, 'statement-placement');
 	}
 }
 
-function placementProblem(stmt: ast.Stmt, body: ScopeKind | undefined): string | undefined {
+/** A program may declare its own `verify`, which can go anywhere. */
+function callsCoreVerify(call: ast.Expr, scope: Scope): boolean {
+	const isVerify = call.kind === 'CallExpr' && call.callee.kind === 'NameExpr' && call.callee.name.text === 'verify';
+	return isVerify && lookup(scope, 'verify')?.isLibrary === true;
+}
+
+function placementProblem(stmt: ast.Stmt, scope: Scope): string | undefined {
+	const body = enclosingBody(scope);
+	const inControl = body === 'control' || body === 'action';
 	const inParser = body === 'parser' || body === 'parserState';
 	switch (stmt.kind) {
 		case 'ReturnStmt':
@@ -71,6 +79,10 @@ function placementProblem(stmt: ast.Stmt, body: ScopeKind | undefined): string |
 				return '`switch` statements are not allowed in actions.';
 			}
 			return undefined;
+		case 'CallStmt':
+			return inControl && callsCoreVerify(stmt.call, scope)
+				? '`verify` can only be called in parsers.'
+				: undefined;
 		default:
 			return undefined;
 	}

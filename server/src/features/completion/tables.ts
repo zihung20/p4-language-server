@@ -45,7 +45,8 @@ export function actionList(analysis: Analysis, scope: Scope, existing: readonly 
 		});
 	}
 
-	if (!already.has('NoAction')) {
+	const isOffered = items.some((item) => item.label === 'NoAction');
+	if (!isOffered && !already.has('NoAction')) {
 		items.push({
 			label: 'NoAction',
 			kind: COMPLETION_KIND.action,

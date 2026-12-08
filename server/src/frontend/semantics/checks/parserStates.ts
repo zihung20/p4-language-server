@@ -38,7 +38,7 @@ function wiringProblem(node: StateNode): P4Problem | undefined {
 	if (!node.decl.transition) {
 		return {
 			span,
-			message: `State \`${node.name}\` has no \`transition\` statement. Every parser state must end with one.`,
+			message: `State \`${node.name}\` has no \`transition\`, so every packet that reaches it is rejected.`,
 			code: 'missing-transition'
 		};
 	}
