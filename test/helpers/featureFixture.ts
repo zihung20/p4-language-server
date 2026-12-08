@@ -1,39 +1,29 @@
-import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { lex } from '../../server/src/lexer/lexer.js';
-import { Analyzer } from '../../server/src/analysis/analyzer.js';
-import { FileStore } from '../../server/src/files/index.js';
+import { MarkupContent, type CompletionItem, type Hover } from 'vscode-languageserver';
+import { lex } from '../../server/src/frontend/syntax/unit/lexer/lexer.js';
 import { computeCompletion } from '../../server/src/features/completion/index.js';
-import { computeHover } from '../../server/src/features/hover.js';
-import { BUNDLED, V1MODEL } from './packs.js';
-import { analyzeText } from './analyze.js';
+import { computeHover } from '../../server/src/features/hover/index.js';
+import { CORE, V1MODEL } from './packs.js';
+import { analyzeSource, VIRTUAL } from './analyze.js';
 import { diagnosticsOf } from './diagnostics.js';
 import type { Cursor } from '../../server/src/features/cursor.js';
 
-export const VIRTUAL = pathToFileURL(path.resolve('__test__.p4')).toString();
-export const CURSOR = '▸'; // ▸
+export const CURSOR = '▸';
 
-export interface Fixture extends Cursor {
-	readonly analyzer: Analyzer;
-}
-
-/** Prepares a source string, using `▸` to mark the cursor. */
-export function fixture(source: string): Fixture {
+/** Prepares a v1model source string, using `▸` to mark the cursor. */
+export function fixture(source: string): Cursor {
 	const offset = source.indexOf(CURSOR);
 	const text = source.replace(CURSOR, '');
-	const analyzer = new Analyzer(new FileStore({ userPaths: [], bundledPath: BUNDLED }));
 	return {
-		analysis: analyzeText(analyzer, VIRTUAL, text, V1MODEL),
+		analysis: analyzeSource(text, { pack: V1MODEL }),
 		uri: VIRTUAL,
 		offset: offset === -1 ? 0 : offset,
-		tokens: lex(text).tokens,
-		analyzer
+		tokens: lex(text).tokens
 	};
 }
 
-export function complete(source: string): Array<{ label: string; sortText?: string; detail?: string }> {
+export function complete(source: string): CompletionItem[] {
 	const f = fixture(source);
-	return computeCompletion(f, { includePaths: [BUNDLED] });
+	return computeCompletion(f, { includePaths: [CORE] });
 }
 
 export function labels(source: string): string[] {
@@ -53,8 +43,13 @@ export function hoverText(source: string): string {
 	if (!hover) {
 		return '';
 	}
-	const contents = hover.contents as { value?: string };
-	return contents.value ?? '';
+	return markdownOf(hover);
+}
+
+/** The Markdown of a hover, or of an item's documentation. */
+export function markdownOf(shown: Hover | CompletionItem | undefined | null): string {
+	const content = shown && ('contents' in shown ? shown.contents : shown.documentation);
+	return MarkupContent.is(content) ? content.value : typeof content === 'string' ? content : '';
 }
 
 export function diagnosticCodes(source: string): string[] {

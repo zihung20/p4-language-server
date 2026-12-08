@@ -3,8 +3,7 @@
 	"name": "P4",
 	"scopeName": "source.p4",
 	"fileTypes": [
-		"p4",
-		"p4p"
+		"p4"
 	],
 	"patterns": [
 		{
@@ -310,12 +309,19 @@
 				},
 				{
 					"comment": "typedef / type (newtype) declaration: name is the last identifier",
-					"match": "\\b(typedef|type)\\s+(?:[A-Za-z_][A-Za-z0-9_<>, ]*?\\s+)([A-Za-z_][A-Za-z0-9_]*)\\s*(?=;)",
+					"match": "\\b(typedef|type)\\s+([A-Za-z_][A-Za-z0-9_<>, ]*?)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(?=;)",
 					"captures": {
 						"1": {
 							"name": "storage.type.typedef.p4 keyword.declaration.p4"
 						},
 						"2": {
+							"patterns": [
+								{
+									"include": "#types"
+								}
+							]
+						},
+						"3": {
 							"name": "entity.name.type.alias.p4"
 						}
 					}
@@ -355,6 +361,9 @@
 			"patterns": [
 				{
 					"include": "#comments"
+				},
+				{
+					"include": "#preprocessor"
 				},
 				{
 					"include": "#annotations"
@@ -412,6 +421,9 @@
 					"include": "#comments"
 				},
 				{
+					"include": "#preprocessor"
+				},
+				{
 					"include": "#annotations"
 				},
 				{
@@ -459,6 +471,9 @@
 					"include": "#comments"
 				},
 				{
+					"include": "#preprocessor"
+				},
+				{
 					"include": "#annotations"
 				},
 				{
@@ -496,6 +511,9 @@
 			"patterns": [
 				{
 					"include": "#comments"
+				},
+				{
+					"include": "#preprocessor"
 				},
 				{
 					"include": "#annotations"
@@ -553,6 +571,9 @@
 					"include": "#comments"
 				},
 				{
+					"include": "#preprocessor"
+				},
+				{
 					"comment": "select key expressions",
 					"begin": "\\(",
 					"beginCaptures": {
@@ -596,6 +617,9 @@
 					"patterns": [
 						{
 							"include": "#comments"
+						},
+						{
+							"include": "#preprocessor"
 						},
 						{
 							"comment": "the state name to the right of the colon",

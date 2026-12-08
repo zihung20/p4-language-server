@@ -1,0 +1,15 @@
+{
+  "id": "tna-tofino",
+  "architecture": "tna",
+  "target": "tofino",
+  "detect": {
+    "includes": ["tna.p4", "t2na.p4"]
+  },
+  "defines": {
+    "__TARGET_TOFINO__": "1"
+  },
+  "compiler": {
+    "command": ["bf-p4c", "${defines}", "${includePaths}", "-o", "${tmp}", "${entry}"],
+    "enabledByDefault": false
+  }
+}

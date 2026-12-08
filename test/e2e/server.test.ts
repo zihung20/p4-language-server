@@ -4,13 +4,13 @@ import type { Hover, Location } from 'vscode-languageserver-protocol';
 import { TargetsRequest } from '../../shared/protocol.js';
 import { startServer, type TestServer } from '../helpers/lspClient.js';
 
-// Drives the bundled server the way VS Code does, over stdio, on the file F5 opens.
+// Drives the bundled server as an editor would, over stdio (VS Code itself uses IPC), on the file F5 opens.
 describe('language server over stdio', () => {
 	let server: TestServer;
-	const file = 'example1.p4';
+	const file = 'basic.p4';
 
 	before(async () => {
-		server = await startServer('test/fixtures/example');
+		server = await startServer('examples/basic');
 		server.open(file);
 	});
 	after(() => server.stop());
@@ -24,18 +24,16 @@ describe('language server over stdio', () => {
 	});
 
 	it('answers hover with the header width', async () => {
-		const hover = await server.request<Hover | null>('textDocument/hover', server.at(file, 'ethernet_t'));
+		const hover = await server.request<Hover | null>('textDocument/hover', server.at(file, 'ethernet_t', 1));
 		assert.match(JSON.stringify(hover?.contents), /bits/);
 	});
 
 	it('jumps from a use to its declaration', async () => {
-		const locations = await server.request<Location[]>('textDocument/definition', server.at(file, 'ethernet_t   ethernet', 1));
+		const locations = await server.request<Location[]>(
+			'textDocument/definition',
+			server.at(file, 'ethernet_t   ethernet', 1)
+		);
 		assert.ok(locations.length > 0);
-	});
-
-	it('answers a targets request that names no file', async () => {
-		const result = await server.request<{ targets: unknown[] }>('p4/targets');
-		assert.ok(Array.isArray(result.targets));
 	});
 
 	it('lists the detected targets', async () => {

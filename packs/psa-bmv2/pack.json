@@ -1,0 +1,8 @@
+{
+  "id": "psa-bmv2",
+  "architecture": "psa",
+  "target": "bmv2",
+  "detect": {
+    "includes": ["bmv2/psa.p4"]
+  }
+}

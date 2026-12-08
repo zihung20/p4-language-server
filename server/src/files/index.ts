@@ -1,2 +1,2 @@
-export { FileStore } from './fileStore.js';
-export { fileLabel, pathToUri, uriBasename, uriToPath } from './uri.js';
+export { FileStore, type IncludeResolution } from './fileStore.js';
+export { fileLabel, isInside, pathToUri, relativePosix, uriBasename, uriToPath } from './uri.js';

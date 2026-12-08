@@ -1,9 +1,8 @@
 import { CompletionItemKind, InsertTextFormat, MarkupKind, type CompletionItem } from 'vscode-languageserver';
-import { lookup, visibleSymbols, type Scope } from '../../analysis/model.js';
-import { signatureOf } from '../../analysis/render.js';
-import { SORT, documentationFor } from './items.js';
+import { type Analysis, lookup, type Scope, signatureOf, visibleSymbols } from '../../frontend/index.js';
+import { COMPLETION_KIND, SORT, documentationFor } from './items.js';
 
-export function matchKinds(scope: Scope): CompletionItem[] {
+export function matchKinds(analysis: Analysis, scope: Scope): CompletionItem[] {
 	const items: CompletionItem[] = [];
 	for (const [name, symbol] of visibleSymbols(scope)) {
 		if (symbol.kind !== 'matchKind') {
@@ -11,10 +10,10 @@ export function matchKinds(scope: Scope): CompletionItem[] {
 		}
 		items.push({
 			label: name,
-			kind: CompletionItemKind.EnumMember,
+			kind: COMPLETION_KIND.matchKind,
 			detail: 'match_kind',
-			sortText: SORT.best + MATCH_KIND_ORDER.indexOf(name).toString().padStart(2, '0') + name,
-			documentation: documentationFor(undefined, symbol)
+			sortText: SORT.best + matchKindRank(name) + name,
+			documentation: documentationFor(analysis, symbol)
 		});
 	}
 	return items;
@@ -23,7 +22,13 @@ export function matchKinds(scope: Scope): CompletionItem[] {
 /** Most-used first, rather than declaration order in core.p4. */
 const MATCH_KIND_ORDER = ['exact', 'lpm', 'ternary', 'range', 'optional', 'selector'];
 
-export function actionList(scope: Scope, existing: readonly string[]): CompletionItem[] {
+/** Kinds not in the list (from a pack or the program) come after it. */
+function matchKindRank(name: string): string {
+	const index = MATCH_KIND_ORDER.indexOf(name);
+	return String(index === -1 ? MATCH_KIND_ORDER.length : index).padStart(2, '0');
+}
+
+export function actionList(analysis: Analysis, scope: Scope, existing: readonly string[]): CompletionItem[] {
 	const already = new Set(existing);
 	const items: CompletionItem[] = [];
 
@@ -33,17 +38,17 @@ export function actionList(scope: Scope, existing: readonly string[]): Completio
 		}
 		items.push({
 			label: name,
-			kind: CompletionItemKind.Function,
+			kind: COMPLETION_KIND.action,
 			detail: signatureOf(symbol),
 			sortText: SORT.best + name,
-			documentation: documentationFor(undefined, symbol)
+			documentation: documentationFor(analysis, symbol)
 		});
 	}
 
 	if (!already.has('NoAction')) {
 		items.push({
 			label: 'NoAction',
-			kind: CompletionItemKind.Function,
+			kind: COMPLETION_KIND.action,
 			detail: 'action NoAction()',
 			documentation: {
 				kind: MarkupKind.Markdown,
@@ -59,7 +64,7 @@ export function actionList(scope: Scope, existing: readonly string[]): Completio
 }
 
 /** Only actions this table lists may be its default action. */
-export function defaultActions(scope: Scope, listed: readonly string[]): CompletionItem[] {
+export function defaultActions(analysis: Analysis, scope: Scope, listed: readonly string[]): CompletionItem[] {
 	const items: CompletionItem[] = [];
 
 	for (const name of listed) {
@@ -69,12 +74,12 @@ export function defaultActions(scope: Scope, listed: readonly string[]): Complet
 
 		items.push({
 			label: name,
-			kind: CompletionItemKind.Function,
+			kind: COMPLETION_KIND.action,
 			detail: symbol ? signatureOf(symbol) : `action ${name}`,
 			insertText: `${name}(${placeholders})`,
 			insertTextFormat: InsertTextFormat.Snippet,
 			sortText: SORT.best + name,
-			documentation: symbol ? documentationFor(undefined, symbol) : undefined
+			documentation: symbol ? documentationFor(analysis, symbol) : undefined
 		});
 	}
 
@@ -85,7 +90,11 @@ export function tableProperties(present: readonly string[]): CompletionItem[] {
 	const already = new Set(present);
 
 	const properties: Array<[string, string, string]> = [
-		['key', 'the fields to match on', 'key = {\n\t${1:hdr.ipv4.dstAddr}: ${2|exact,lpm,ternary,range,optional|};\n}'],
+		[
+			'key',
+			'the fields to match on',
+			'key = {\n\t${1:hdr.ipv4.dstAddr}: ${2|exact,lpm,ternary,range,optional|};\n}'
+		],
 		['actions', 'the actions this table may run', 'actions = {\n\t${1:forward};\n\tNoAction;\n}'],
 		['default_action', 'what to run when nothing matches', 'default_action = ${1:NoAction}();'],
 		['size', 'how many entries the table holds', 'size = ${1:1024};'],

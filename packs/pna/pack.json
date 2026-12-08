@@ -1,0 +1,7 @@
+{
+  "id": "pna",
+  "architecture": "pna",
+  "detect": {
+    "includes": ["pna.p4"]
+  }
+}

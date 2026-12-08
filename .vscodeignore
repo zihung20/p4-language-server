@@ -2,9 +2,8 @@
 **
 !dist/*.js
 !packs/**
-!stdlib/**
 !language/**
-!schemas/**
+!schemas/*.schema.json
 !icon.png
 !package.json
 !README.md

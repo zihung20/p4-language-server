@@ -1,0 +1,8 @@
+{
+  "id": "ebpf_model-ebpf",
+  "architecture": "ebpf_model",
+  "target": "ebpf",
+  "detect": {
+    "includes": ["ebpf_model.p4"]
+  }
+}

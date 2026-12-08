@@ -32,6 +32,12 @@ watch(isDark, render);
 	justify-content: center;
 	margin: 16px 0;
 }
+/* Mermaid sizes each label before it lands in .vp-doc; VitePress's taller
+   paragraph line-height would then spill the text out of its box. */
+.mermaid-diagram :deep(foreignObject p) {
+	margin: 0;
+	line-height: 1.5;
+}
 .mermaid-error {
 	color: var(--vp-c-danger-1);
 	white-space: pre-wrap;

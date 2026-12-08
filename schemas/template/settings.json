@@ -1,0 +1,15 @@
+// Every p4 setting, set to its default: copied as it is, this file changes nothing.
+// Put it in .vscode/settings.json, or the keys in your user settings.
+{
+  // Also check a file for the project's other targets that use it.
+  "p4.diagnostics.allTargets": false,
+
+  // Most problems shown per P4 file.
+  "p4.maxNumberOfProblems": 200,
+
+  // Log how long each diagnostics run takes, in the P4 Language Server output.
+  "p4.logTimings": false,
+
+  // Log the messages between VS Code and the server: "off", "messages" or "verbose".
+  "p4.trace.server": "off"
+}

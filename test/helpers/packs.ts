@@ -1,16 +1,16 @@
 import * as path from 'node:path';
-import { loadPack, type Pack } from '../../server/src/packs/index.js';
-import { BUILTIN_PACK_RULES } from '../../server/src/rules/index.js';
+import { loadPack, type Pack } from '../../server/src/targets/packs/index.js';
 
-export const BUNDLED = path.resolve('stdlib');
+/** The always-on `core` pack's headers, which every program can include. */
+export const CORE = path.resolve('packs/core/p4include');
 export const PACKS = path.resolve('packs');
 
-export function pack(id: 'v1model' | 'tna'): Pack {
-	const loaded = loadPack(path.join(PACKS, id), { builtinRules: BUILTIN_PACK_RULES, allowCode: false });
+export function pack(id: 'v1model-bmv2' | 'tna-tofino'): Pack {
+	const loaded = loadPack(path.join(PACKS, id), { allowCode: false });
 	if (typeof loaded === 'string') {
 		throw new Error(loaded);
 	}
 	return loaded;
 }
 
-export const V1MODEL = pack('v1model');
+export const V1MODEL = pack('v1model-bmv2');

@@ -1,22 +1,52 @@
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { Diagnostic } from 'vscode-languageserver';
-import { DiagnosticsCollector } from '../../server/src/workspace/diagnosticsCollector.js';
-import { Session } from '../../server/src/workspace/session.js';
-import { DEFAULT_SETTINGS, type Settings } from '../../server/src/workspace/settings.js';
-import { BUNDLED, PACKS } from './packs.js';
+import { Session } from '../../server/src/lsp/session/session.js';
+import type { Cursor } from '../../server/src/features/cursor.js';
+import { DEFAULT_SETTINGS, type Settings } from '../../server/src/lsp/session/settings.js';
+import { PACKS } from './packs.js';
+import { positionOf } from './position.js';
 
 export const FIXTURES = path.resolve('test/fixtures');
+/** The programs the docs tell users to try; tests use them so the docs stay true. */
+export const EXAMPLES = path.resolve('examples');
 
 export function fixtureUri(...parts: string[]): string {
 	return pathToFileURL(path.join(FIXTURES, ...parts)).toString();
 }
 
+export function exampleUri(...parts: string[]): string {
+	return pathToFileURL(path.join(EXAMPLES, ...parts)).toString();
+}
+
 /** A session over one fixture folder, as the server would build it. */
-export function sessionFor(folder: string, settings: Partial<Settings> = {}, log: string[] = [], trusted = false): Session {
+export function sessionFor(
+	folder: string,
+	settings: Partial<Settings> = {},
+	log: string[] = [],
+	trusted = false
+): Session {
+	return sessionAt(path.join(FIXTURES, folder), settings, log, trusted);
+}
+
+/** A session over one folder of `examples/`. */
+export function exampleSessionFor(
+	folder: string,
+	settings: Partial<Settings> = {},
+	log: string[] = [],
+	trusted = false
+): Session {
+	return sessionAt(path.join(EXAMPLES, folder), settings, log, trusted);
+}
+
+/** A session over the folder `root`. */
+export function sessionAt(
+	root: string,
+	settings: Partial<Settings> = {},
+	log: string[] = [],
+	trusted = false
+): Session {
 	const session = new Session({
-		roots: [path.join(FIXTURES, folder)],
-		bundledIncludePath: BUNDLED,
+		roots: [root],
 		packFolders: [PACKS],
 		trusted,
 		log: (m) => log.push(m)
@@ -25,19 +55,11 @@ export function sessionFor(folder: string, settings: Partial<Settings> = {}, log
 	return session;
 }
 
-/** Position of the first `needle` in a file's text, optionally offset into it. */
-export function positionOf(session: Session, uri: string, needle: string, into = 0): { line: number; character: number } {
-	const text = session.files.getText(uri) ?? '';
-	const index = text.indexOf(needle);
-	if (index < 0) {
-		throw new Error(`${needle} not found in ${uri}`);
+/** The cursor `into` characters into the first `needle` in a file of the session. */
+export function cursorAt(session: Session, uri: string, needle: string, into = 0): Cursor {
+	const located = session.locate(uri, positionOf(session.files.getText(uri) ?? '', needle, into));
+	if (!located) {
+		throw new Error(`${uri} is not in any unit`);
 	}
-	const before = text.slice(0, index + into);
-	const line = before.split('\n').length - 1;
-	return { line, character: before.length - before.lastIndexOf('\n') - 1 };
-}
-
-/** The server's own diagnostics for `uri`, as the scheduler would publish them (without the compiler's). */
-export function diagnosticsFor(session: Session, uri: string): Diagnostic[] {
-	return new DiagnosticsCollector(session, () => undefined).diagnosticsFor(uri);
+	return located;
 }

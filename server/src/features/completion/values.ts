@@ -1,13 +1,13 @@
 import { CompletionItemKind, InsertTextFormat, type CompletionItem } from 'vscode-languageserver';
-import { resolveAlias, visibleSymbols, type Scope, type Sym } from '../../analysis/model.js';
-import { SORT, detailFor, documentationFor, valueKind } from './items.js';
+import { type Analysis, resolveAlias, type Scope, type Sym, visibleSymbols } from '../../frontend/index.js';
+import { COMPLETION_KIND, SORT, detailFor, documentationFor } from './items.js';
 
 interface ValueOptions {
 	/** Rank header and metadata fields above everything else. */
 	readonly headersFirst?: boolean;
 }
 
-export function valueCompletions(scope: Scope, options: ValueOptions): CompletionItem[] {
+export function valueCompletions(analysis: Analysis, scope: Scope, options: ValueOptions): CompletionItem[] {
 	const items: CompletionItem[] = [];
 
 	for (const [name, symbol] of visibleSymbols(scope)) {
@@ -19,10 +19,10 @@ export function valueCompletions(scope: Scope, options: ValueOptions): Completio
 
 		items.push({
 			label: name,
-			kind: valueKind(symbol),
+			kind: COMPLETION_KIND[symbol.kind],
 			detail: detailFor(symbol),
 			sortText: (isHeadersParam ? SORT.best : SORT.normal) + name,
-			documentation: documentationFor(undefined, symbol)
+			documentation: documentationFor(analysis, symbol)
 		});
 	}
 
@@ -52,7 +52,7 @@ function hasHeaderFields(symbol: Sym): boolean {
 	});
 }
 
-export function typeCompletions(scope: Scope): CompletionItem[] {
+export function typeCompletions(analysis: Analysis, scope: Scope): CompletionItem[] {
 	const items: CompletionItem[] = [];
 
 	for (const [name, symbol] of visibleSymbols(scope)) {
@@ -61,10 +61,10 @@ export function typeCompletions(scope: Scope): CompletionItem[] {
 		}
 		items.push({
 			label: name,
-			kind: CompletionItemKind.Class,
+			kind: COMPLETION_KIND[symbol.kind],
 			detail: symbol.kind,
 			sortText: SORT.normal + name,
-			documentation: documentationFor(undefined, symbol)
+			documentation: documentationFor(analysis, symbol)
 		});
 	}
 

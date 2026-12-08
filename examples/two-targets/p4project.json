@@ -1,0 +1,9 @@
+{
+  // Remove the // below and saving compiles for both targets, not only the selected one.
+  // "compiler": { "allTargets": true },
+  "default": "bmv2",
+  "targets": {
+    "bmv2": { "pack": "v1model-bmv2", "entries": ["targets/bmv2/main.p4"] },
+    "tofino": { "pack": "tna-tofino", "entries": ["targets/tofino/main.p4"], "defines": { "MATCH_HW_TYPE": "1" } }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  // Flags for #ifdef, like -D on the compiler's command line.
+  // Remove the // below and basic.p4 uses its large tables.
+  // "defines": { "LARGE_TABLES": "1" }
+}

@@ -17,40 +17,35 @@ limitations under the License.
 Third-party material bundled with this extension
 --------------------------------------------------------------------------
 
-1. P4 standard library headers — stdlib/
+1. P4 headers — packs/*/p4include/
 
-   Vendored verbatim from the p4lang/p4c project
-   (https://github.com/p4lang/p4c), Copyright 2013-present Barefoot
-   Networks, Inc., licensed under the Apache License, Version 2.0.
-   Unmodified. See stdlib/NOTICE.
+   core.p4 and the architecture headers (v1model, tna/t2na and the tofino
+   files, psa, pna, ebpf, ubpf, xdp), vendored verbatim from the p4lang/p4c
+   project (https://github.com/p4lang/p4c, commit a3921a1e), Copyright
+   2013-present Barefoot Networks, Inc. and Intel Corporation, licensed under
+   the Apache License, Version 2.0. Unmodified. See each pack's LICENSE or
+   NOTICE.
 
-2. Specification excerpts — server/src/knowledge/spec-docs.json (compiled into
+2. Specification excerpts — server/src/features/knowledge/spec-docs.json (compiled into
    dist/server.js)
 
    Short excerpts of "The P4_16 Language Specification, version 1.2.5",
    Copyright 2014-present The P4 Language Consortium, licensed under the
    Apache License, Version 2.0. Extracted at build time by
-   tools/gen-spec-docs.ts and shown as hover documentation with a link to
+   tools/generateSpecDocs.ts and shown as hover documentation with a link to
    the section each excerpt comes from.
 
 3. vscode-languageclient / vscode-languageserver (bundled into dist/)
 
    Copyright Microsoft Corporation, licensed under the MIT License.
 
-4. Architecture packs — packs/v1model/p4include/ and packs/tna/p4include/
-
-   v1model.p4, tna.p4, t2na.p4 and the tofino1/tofino2 base, arch and specs
-   files, vendored verbatim from the p4lang/p4c project
-   (https://github.com/p4lang/p4c, commit a3921a1e), Copyright 2013-present
-   Barefoot Networks, Inc. and Intel Corporation, licensed under the Apache
-   License, Version 2.0. Unmodified. See each pack's LICENSE.
-
-5. jsonc-parser, picomatch, vscode-uri (bundled into dist/)
+4. jsonc-parser, picomatch, vscode-uri, tinyglobby, fdir (bundled into dist/)
 
    jsonc-parser and vscode-uri Copyright Microsoft Corporation; picomatch
-   Copyright Jon Schlinkert. All licensed under the MIT License.
+   Copyright Jon Schlinkert; tinyglobby Copyright Madeline Gurriarán; fdir
+   Copyright Abdullah Atta. All licensed under the MIT License.
 
-6. Test fixtures — test/fixtures/labs/ (repository only, not shipped)
+5. Test fixtures — test/fixtures/labs/ (repository only, not shipped)
 
    P4 programs from the University of Twente ANET P4 Lab
    (https://gitlab.utwente.nl/anet/p4labs-2023), licensed under the Apache

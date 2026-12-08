@@ -1,0 +1,53 @@
+/* VitePress centres the whole layout at 1440px and caps the page column, which on a wide screen leaves
+   empty margins and squeezes the generated tables. Text, tables, code and screenshots all use the full window. */
+:root {
+	--vp-layout-max-width: 100%;
+}
+.VPDoc.has-aside .content-container,
+.VPDoc .container {
+	max-width: 100% !important;
+}
+.vp-doc table {
+	display: table;
+	width: 100%;
+}
+/* On a phone a wide table scrolls by itself. */
+@media (max-width: 640px) {
+	.vp-doc table {
+		display: block;
+	}
+}
+/* A long default, such as the `exclude` globs, wraps only where it would not fit. */
+.vp-doc td code {
+	overflow-wrap: break-word;
+}
+.vp-doc td:first-child code {
+	white-space: nowrap;
+}
+/* The home page's video sits under the hero buttons, as wide as the content column. */
+.home-shot {
+	max-width: 1152px;
+	margin: 48px auto 64px;
+	padding: 0 24px;
+}
+video {
+	width: 100%;
+	max-width: 1100px;
+	border-radius: 8px;
+}
+/* The search box takes VitePress's colours, so it follows the light and dark switch. */
+:root:root {
+	--pf-text: var(--vp-c-text-1);
+	--pf-text-secondary: var(--vp-c-text-2);
+	--pf-text-muted: var(--vp-c-text-3);
+	--pf-background: var(--vp-c-bg);
+	--pf-border: var(--vp-c-divider);
+	--pf-border-focus: var(--vp-c-brand-1);
+	--pf-hover: var(--vp-c-default-soft);
+	--pf-skeleton: var(--vp-c-bg-soft);
+	--pf-skeleton-shine: var(--vp-c-bg-alt);
+	--pf-mark: var(--vp-c-brand-1);
+	--pf-outline-focus: var(--vp-c-brand-1);
+	--pf-font: var(--vp-font-family-base);
+	--pf-modal-max-width: 720px;
+}

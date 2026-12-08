@@ -1,0 +1,8 @@
+{
+  "id": "pna-dpdk",
+  "architecture": "pna",
+  "target": "dpdk",
+  "detect": {
+    "includes": ["dpdk/pna.p4"]
+  }
+}

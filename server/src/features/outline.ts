@@ -1,9 +1,13 @@
 import { SymbolKind, type DocumentSymbol, type SymbolInformation } from 'vscode-languageserver';
-import type { Span } from '../lexer/token.js';
-import type * as ast from '../parser/ast/index.js';
-import type { Analysis } from '../analysis/analyzer.js';
-import type { Sym } from '../analysis/model.js';
-import { typeLabel } from '../analysis/render.js';
+import {
+	type Analysis,
+	type ast,
+	buildParserGraph,
+	type ParserGraph,
+	type Span,
+	type Sym,
+	typeLabel
+} from '../frontend/index.js';
 import { inFile, isDefined, rangeOf } from './locations.js';
 
 /**
@@ -26,21 +30,20 @@ export function computeDocumentSymbols(analysis: Analysis, uri: string): Documen
 	return symbols;
 }
 
-/**
- * A nested outline entry, or nothing when the name has not been typed yet.
- *
- * Where a name is missing the parser synthesizes a zero-width one, and VS Code
- * rejects the entire response if any symbol carries an empty name -- so a
- * half-written field or state is left out rather than taking the whole outline
- * down with it.
- */
-function childSymbol(analysis: Analysis, name: ast.Name, kind: SymbolKind, span: Span, detail = ''): DocumentSymbol | undefined {
-	if (name.missing || name.text === '') {
+/** A nested outline entry, or none for a name not typed yet: VS Code rejects the whole outline on an empty name. */
+function childSymbol(
+	analysis: Analysis,
+	name: ast.Name,
+	kind: Sym['kind'],
+	span: Span,
+	detail = ''
+): DocumentSymbol | undefined {
+	if (name.missing) {
 		return undefined;
 	}
 	return {
 		name: name.text,
-		kind,
+		kind: SYMBOL_KIND[kind],
 		detail,
 		range: rangeOf(analysis, span),
 		selectionRange: rangeOf(analysis, name.span)
@@ -55,90 +58,100 @@ function declarationSymbol(analysis: Analysis, decl: ast.Decl): DocumentSymbol |
 	const [kind, detail] = entry;
 	const children = childrenOf(analysis, decl);
 	const nameSpan = decl.name.span;
+	// A missing name is zero-width, which leaves nothing to select.
+	const selectionSpan = nameSpan.end > nameSpan.start ? nameSpan : decl.span;
 	return {
 		name: decl.name.text || '<anonymous>',
-		kind,
+		kind: SYMBOL_KIND[kind],
 		detail,
 		range: rangeOf(analysis, decl.span),
-		selectionRange: rangeOf(analysis, nameSpan.end > nameSpan.start ? nameSpan : decl.span),
+		selectionRange: rangeOf(analysis, selectionSpan),
 		...(children.length > 0 ? { children } : {})
 	};
 }
 
 /** How a declaration shows in the outline, or nothing for those it leaves out. */
-function entryKind(decl: ast.Decl): [SymbolKind, string] | undefined {
+function entryKind(decl: ast.Decl): [Sym['kind'], string] | undefined {
 	switch (decl.kind) {
 		case 'StructLikeDecl':
-			return [decl.keyword === 'header_union' ? SymbolKind.Interface : SymbolKind.Struct, decl.keyword];
+			return [STRUCT_LIKE_KIND[decl.keyword], decl.keyword];
 		case 'EnumDecl':
-			return [SymbolKind.Enum, 'enum'];
+			return ['enum', 'enum'];
 		case 'ParserDecl':
-			return [SymbolKind.Class, 'parser'];
+			return ['parser', 'parser'];
 		case 'ControlDecl':
-			return [SymbolKind.Class, 'control'];
+			return ['control', 'control'];
 		case 'ExternObjectDecl':
-			return [SymbolKind.Interface, 'extern'];
+			return ['extern', 'extern'];
 		case 'TableDecl':
-			return [SymbolKind.Struct, 'table'];
+			return ['table', 'table'];
 		case 'ActionDecl':
-			return [SymbolKind.Function, 'action'];
+			return ['action', 'action'];
 		case 'ConstDecl':
-			return [SymbolKind.Constant, typeLabel(decl.type)];
+			return ['constant', typeLabel(decl.type)];
 		case 'VarDecl':
-			return [SymbolKind.Variable, typeLabel(decl.type)];
+			return ['variable', typeLabel(decl.type)];
 		case 'InstantiationDecl':
-			return [SymbolKind.Object, typeLabel(decl.type)];
+			return ['instance', typeLabel(decl.type)];
 		case 'TypedefDecl':
-			return [SymbolKind.TypeParameter, decl.keyword];
+			return [decl.keyword === 'type' ? 'newtype' : 'typedef', decl.keyword];
 		case 'PackageDecl':
-			return [SymbolKind.Package, 'package'];
+			return ['package', 'package'];
 		case 'FunctionDecl':
-			return [SymbolKind.Function, decl.isExtern ? 'extern' : ''];
+			return ['function', decl.isExtern ? 'extern' : ''];
 		case 'ValueSetDecl':
-			return [SymbolKind.Object, 'value_set'];
+			return ['valueSet', 'value_set'];
 		case 'ParserTypeDecl':
-			return [SymbolKind.Interface, 'parser type'];
+			return ['parserType', 'parser type'];
 		case 'ControlTypeDecl':
-			return [SymbolKind.Interface, 'control type'];
+			return ['controlType', 'control type'];
 		default:
 			return undefined;
 	}
 }
 
+const STRUCT_LIKE_KIND: Readonly<Record<ast.StructLikeDecl['keyword'], Sym['kind']>> = {
+	header: 'header',
+	header_union: 'headerUnion',
+	struct: 'struct'
+};
+
 function childrenOf(analysis: Analysis, decl: ast.Decl): DocumentSymbol[] {
-	const locals = (list: readonly ast.Decl[]): DocumentSymbol[] => list.map((local) => declarationSymbol(analysis, local)).filter(isDefined);
-	const child = (name: ast.Name, kind: SymbolKind, span: Span, detail?: string): DocumentSymbol | undefined =>
+	const locals = (declarations: readonly ast.Decl[]): DocumentSymbol[] =>
+		declarations.map((local) => declarationSymbol(analysis, local)).filter(isDefined);
+	const child = (name: ast.Name, kind: Sym['kind'], span: Span, detail?: string): DocumentSymbol | undefined =>
 		childSymbol(analysis, name, kind, span, detail);
 	switch (decl.kind) {
 		case 'StructLikeDecl':
-			return decl.fields.map((f) => child(f.name, SymbolKind.Field, f.span, typeLabel(f.type))).filter(isDefined);
+			return decl.fields.map((f) => child(f.name, 'field', f.span, typeLabel(f.type))).filter(isDefined);
 		case 'EnumDecl':
-			return decl.members.map((m) => child(m.name, SymbolKind.EnumMember, m.span)).filter(isDefined);
-		case 'ParserDecl':
+			return decl.members.map((m) => child(m.name, 'enumMember', m.span)).filter(isDefined);
+		case 'ParserDecl': {
+			const graph = buildParserGraph(decl);
 			return [
 				...locals(decl.locals),
-				...decl.states.map((s) => child(s.name, SymbolKind.Event, s.span, transitionLabel(s))).filter(isDefined)
+				...decl.states.map((s) => child(s.name, 'state', s.span, transitionLabel(s, graph))).filter(isDefined)
 			];
+		}
 		case 'ControlDecl':
 			return locals(decl.locals);
 		case 'ExternObjectDecl':
-			return decl.methods.map((m) => child(m.name, SymbolKind.Method, m.span)).filter(isDefined);
+			return decl.methods.map((m) => child(m.name, 'method', m.span)).filter(isDefined);
 		default:
 			return [];
 	}
 }
 
-function transitionLabel(state: ast.ParserState): string {
-	const transition = state.transition;
-	if (!transition) {
+function transitionLabel(state: ast.ParserState, graph: ParserGraph): string {
+	if (!state.transition) {
 		return 'no transition';
 	}
-	if (transition.target) {
-		return `→ ${transition.target.text}`;
-	}
-	const targets = (transition.select?.cases ?? []).map((c) => c.target.text).filter(Boolean);
-	return targets.length > 0 ? `→ ${[...new Set(targets)].join(', ')}` : 'select';
+	const successors = [...(graph.states.get(state.name.text)?.successors ?? [])];
+	return successors.length > 0 ? `→ ${successors.join(', ')}` : 'select';
 }
+
+/** Enough for any search; VS Code shows only the first few anyway. */
+const MAX_WORKSPACE_SYMBOLS = 512;
 
 export function computeWorkspaceSymbols(analyses: readonly Analysis[], query: string): SymbolInformation[] {
 	const needle = query.toLowerCase();
@@ -146,8 +159,9 @@ export function computeWorkspaceSymbols(analyses: readonly Analysis[], query: st
 
 	const seen = new Set<string>();
 	for (const analysis of analyses) {
-		for (const symbol of analysis.bound.allSymbols) {
-			const key = `${symbol.uri}#${symbol.name}#${rangeOf(analysis, symbol.nameSpan).start.line}`;
+		for (const symbol of analysis.names.allSymbols) {
+			const range = rangeOf(analysis, symbol.nameSpan);
+			const key = `${symbol.uri}#${symbol.name}#${range.start.line}`;
 			if (seen.has(key)) {
 				continue;
 			}
@@ -164,17 +178,14 @@ export function computeWorkspaceSymbols(analyses: readonly Analysis[], query: st
 
 			results.push({
 				name: symbol.name,
-				kind: workspaceSymbolKind(symbol),
+				kind: SYMBOL_KIND[symbol.kind],
 				containerName: symbol.owner?.name ?? '',
-				location: {
-					uri: symbol.uri,
-					range: rangeOf(analysis, symbol.nameSpan)
-				}
+				location: { uri: symbol.uri, range }
 			});
 		}
 	}
 
-	return results.slice(0, 512);
+	return results.slice(0, MAX_WORKSPACE_SYMBOLS);
 }
 
 const WORKSPACE_SYMBOL_KINDS: ReadonlySet<Sym['kind']> = new Set<Sym['kind']>([
@@ -195,32 +206,33 @@ const WORKSPACE_SYMBOL_KINDS: ReadonlySet<Sym['kind']> = new Set<Sym['kind']>([
 	'instance'
 ]);
 
-function workspaceSymbolKind(symbol: Sym): SymbolKind {
-	switch (symbol.kind) {
-		case 'header':
-		case 'headerUnion':
-		case 'struct':
-		case 'table':
-			return SymbolKind.Struct;
-		case 'enum':
-			return SymbolKind.Enum;
-		case 'typedef':
-		case 'newtype':
-			return SymbolKind.TypeParameter;
-		case 'extern':
-			return SymbolKind.Interface;
-		case 'parser':
-		case 'control':
-			return SymbolKind.Class;
-		case 'package':
-			return SymbolKind.Package;
-		case 'action':
-			return SymbolKind.Function;
-		case 'state':
-			return SymbolKind.Event;
-		case 'constant':
-			return SymbolKind.Constant;
-		default:
-			return SymbolKind.Variable;
-	}
-}
+/** The icon each kind of declaration gets in the outline and in workspace symbol search. */
+const SYMBOL_KIND: Readonly<Record<Sym['kind'], SymbolKind>> = {
+	header: SymbolKind.Struct,
+	headerUnion: SymbolKind.Struct,
+	struct: SymbolKind.Struct,
+	enum: SymbolKind.Enum,
+	enumMember: SymbolKind.EnumMember,
+	error: SymbolKind.EnumMember,
+	matchKind: SymbolKind.EnumMember,
+	typedef: SymbolKind.TypeParameter,
+	newtype: SymbolKind.TypeParameter,
+	typeParam: SymbolKind.TypeParameter,
+	extern: SymbolKind.Interface,
+	parserType: SymbolKind.Interface,
+	controlType: SymbolKind.Interface,
+	parser: SymbolKind.Class,
+	control: SymbolKind.Class,
+	package: SymbolKind.Package,
+	method: SymbolKind.Method,
+	function: SymbolKind.Function,
+	action: SymbolKind.Function,
+	table: SymbolKind.Struct,
+	state: SymbolKind.Event,
+	field: SymbolKind.Field,
+	parameter: SymbolKind.Variable,
+	variable: SymbolKind.Variable,
+	instance: SymbolKind.Object,
+	constant: SymbolKind.Constant,
+	valueSet: SymbolKind.Object
+};

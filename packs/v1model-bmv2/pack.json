@@ -1,0 +1,12 @@
+{
+  "id": "v1model-bmv2",
+  "architecture": "v1model",
+  "target": "bmv2",
+  "detect": {
+    "includes": ["v1model.p4"]
+  },
+  "compiler": {
+    "command": ["p4c-bm2-ss", "--p4v", "16", "${defines}", "${includePaths}", "-o", "${tmp}/out.json", "${entry}"],
+    "enabledByDefault": true
+  }
+}

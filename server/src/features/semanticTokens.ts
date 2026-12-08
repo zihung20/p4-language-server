@@ -1,17 +1,18 @@
 import { SemanticTokensBuilder, type SemanticTokens, type SemanticTokensLegend } from 'vscode-languageserver';
-import type { Span } from '../lexer/token.js';
-import type { Analysis } from '../analysis/analyzer.js';
+import {
+	type Analysis,
+	type ast,
+	findAnnotation,
+	type Reference,
+	type Span,
+	type Sym,
+	type SymbolKind
+} from '../frontend/index.js';
 import { inFile } from './locations.js';
-import type * as ast from '../parser/ast/index.js';
-import type { Reference, Sym, SymbolKind } from '../analysis/model.js';
 
 /**
- * Token types, in the order the legend indexes them.
- *
- * The first block is the standard LSP set, which every theme already colours.
- * The last four are the P4-specific ones declared in `package.json`. Their
- * `superType` picks the colour: no theme knows P4, so each borrows the nearest
- * C++ idea (docs/decisions/009-colours.md).
+ * Token types, in legend order: the standard LSP set, then the P4 ones from
+ * `package.json`, whose `superType` borrows a C++ colour (docs/architecture/language.md).
  */
 const TOKEN_TYPES = [
 	'namespace',
@@ -53,8 +54,7 @@ const TOKEN_MODIFIERS = [
 	'structType',
 	'in',
 	'out',
-	'inout',
-	'inactive'
+	'inout'
 ] as const;
 
 type TokenType = (typeof TOKEN_TYPES)[number];
@@ -68,68 +68,45 @@ export const SEMANTIC_TOKENS_LEGEND: SemanticTokensLegend = {
 const TYPE_INDEX = new Map<TokenType, number>(TOKEN_TYPES.map((name, index) => [name, index]));
 const MODIFIER_BIT = new Map<TokenModifier, number>(TOKEN_MODIFIERS.map((name, index) => [name, 1 << index]));
 
-/**
- * Classifies every resolved name in the file.
- *
- * This is what a TextMate grammar cannot do: it has no way to know that
- * `ethernet_t` is a header while `metadata` is a struct, that `parse_ipv4` is a
- * parser state rather than an ordinary identifier, or that `extract` came from
- * `core.p4` rather than from the file being edited.
- */
+/** Colours every resolved name by what it is, which a TextMate grammar cannot know. */
 export function computeSemanticTokens(analysis: Analysis, uri: string): SemanticTokens {
 	const firstLine = analysis.map.file(uri)?.firstLine ?? 0;
 	const builder = new SemanticTokensBuilder();
 
-	interface Entry {
-		readonly span: Span;
-		readonly type: number;
-		readonly modifiers: number;
-	}
-	const entries: Entry[] = [];
-
-	for (const reference of analysis.bound.references) {
-		if (reference.span.end <= reference.span.start) {
+	for (const token of classifiedReferences(analysis)) {
+		if (!inFile(analysis, uri, token.span)) {
 			continue;
 		}
-
-		const classification = classify(reference);
-		if (!classification) {
-			continue;
-		}
-
-		entries.push({
-			span: reference.span,
-			type: classification.type,
-			modifiers: classification.modifiers
-		});
-	}
-
-	// Regions excluded by the preprocessor, greyed out the way C and C++ do it.
-	for (const span of analysis.unit.inactiveRanges) {
-		if (span.end <= span.start) {
-			continue;
-		}
-		entries.push({
-			span,
-			type: TYPE_INDEX.get('comment')!,
-			modifiers: MODIFIER_BIT.get('inactive')!
-		});
-	}
-
-	// The protocol requires tokens in document order, and each must sit on a
-	// single line, so multi-line spans are split here.
-	entries.sort((a, b) => a.span.start - b.span.start);
-
-	for (const entry of entries) {
-		if (!inFile(analysis, uri, entry.span)) {
-			continue;
-		}
-		for (const piece of splitByLine(analysis, entry.span)) {
-			builder.push(piece.line - firstLine, piece.character, piece.length, entry.type, entry.modifiers);
+		// The protocol allows no token to span lines.
+		for (const piece of splitByLine(analysis, token.span)) {
+			builder.push(piece.line - firstLine, piece.character, piece.length, token.type, token.modifiers);
 		}
 	}
 
 	return builder.build();
+}
+
+/** A legend type index and modifier bit set, as the protocol encodes them. */
+interface Classification {
+	readonly type: number;
+	readonly modifiers: number;
+}
+
+interface ClassifiedSpan extends Classification {
+	readonly span: Span;
+}
+
+/** Every classified reference of the unit, in document order as the protocol requires. */
+function classifiedReferences(analysis: Analysis): ClassifiedSpan[] {
+	const classified: ClassifiedSpan[] = [];
+	for (const reference of analysis.names.references) {
+		const isEmpty = reference.span.end <= reference.span.start;
+		const classification = isEmpty ? undefined : classify(reference);
+		if (classification) {
+			classified.push({ span: reference.span, ...classification });
+		}
+	}
+	return classified.sort((a, b) => a.span.start - b.span.start);
 }
 
 interface LinePiece {
@@ -162,7 +139,6 @@ function splitByLine(analysis: Analysis, span: Span): LinePiece[] {
 	return pieces;
 }
 
-/** Token type for each symbol kind. */
 const TYPE_OF_KIND: Record<SymbolKind, TokenType> = {
 	header: 'type',
 	headerUnion: 'type',
@@ -212,19 +188,19 @@ const MODIFIERS_OF_DIRECTION: Record<ast.Direction, readonly TokenModifier[]> = 
 	none: ['in']
 };
 
-function bits(modifiers: readonly TokenModifier[]): number {
+function modifierBits(modifiers: readonly TokenModifier[]): number {
 	return modifiers.reduce((sum, modifier) => sum | MODIFIER_BIT.get(modifier)!, 0);
 }
 
-function classify(reference: Reference): { type: number; modifiers: number } | undefined {
+function classify(reference: Reference): Classification | undefined {
 	const symbol = reference.symbol;
 	// `accept` and `reject` have no declaration but are still parser states.
 	if (!symbol) {
 		return reference.role === 'state'
-			? { type: TYPE_INDEX.get('parserState')!, modifiers: bits(['defaultLibrary', 'readonly']) }
+			? { type: TYPE_INDEX.get('parserState')!, modifiers: modifierBits(['defaultLibrary', 'readonly']) }
 			: undefined;
 	}
-	const type = typeOf(symbol, reference);
+	const type = tokenTypeIndex(symbol, reference);
 
 	const modifiers: TokenModifier[] = [...(MODIFIERS_OF_KIND[symbol.kind] ?? [])];
 	if (symbol.kind === 'parameter') {
@@ -239,10 +215,10 @@ function classify(reference: Reference): { type: number; modifiers: number } | u
 	if (isDeprecated(symbol)) {
 		modifiers.push('deprecated');
 	}
-	return { type, modifiers: bits(modifiers) };
+	return { type, modifiers: modifierBits(modifiers) };
 }
 
-function typeOf(symbol: Sym, reference: Reference): number {
+function tokenTypeIndex(symbol: Sym, reference: Reference): number {
 	const name = TYPE_OF_KIND[symbol.kind];
 	// A match kind only reads as one in the key list; elsewhere it is a name.
 	if (name === 'matchKind' && reference.role !== 'read' && reference.role !== 'declaration') {
@@ -252,6 +228,5 @@ function typeOf(symbol: Sym, reference: Reference): number {
 }
 
 function isDeprecated(symbol: Sym): boolean {
-	const annotations = (symbol.node as { annotations?: Array<{ name: { text: string } }> }).annotations;
-	return annotations?.some((annotation) => annotation.name.text === 'deprecated') ?? false;
+	return findAnnotation(symbol, 'deprecated') !== undefined;
 }

@@ -1,36 +1,37 @@
-import { T, type Token } from '../../lexer/token.js';
-import { isIdentPart } from '../../lexer/chars.js';
-import type * as ast from '../../parser/ast/index.js';
-import type { Analysis } from '../../analysis/analyzer.js';
-import { contains, nodePathAt, walk } from '../../parser/astWalk.js';
+import {
+	type Analysis,
+	type ast,
+	contains,
+	isIdentPart,
+	nodePathAt,
+	type Span,
+	T,
+	type Token,
+	walk
+} from '../../frontend/index.js';
+import { enclosingCall } from '../cursor.js';
 
-/**
- * What the cursor is positioned to complete.
- *
- * Completion is driven by syntactic position rather than by prefix matching:
- * the offered set after `transition ` is not the same as the set after
- * `default_action = `, and offering the union of everything would bury the two
- * or three candidates that are actually meant.
- */
+/** What the cursor's position asks for, so each place offers its own few candidates. */
 export type CompletionContext =
 	| { kind: 'transitionTarget'; parser: ast.ParserDecl }
 	| { kind: 'selectKey' }
-	| { kind: 'selectCaseValue'; parser: ast.ParserDecl; select: ast.SelectExpr; existing: ast.SelectCase[] }
+	| { kind: 'selectCaseValue'; select: ast.SelectExpr; existing: ast.SelectCase[] }
 	| { kind: 'selectCaseTarget'; parser: ast.ParserDecl; select: ast.SelectExpr }
 	| { kind: 'extractArgument'; parser: ast.ParserDecl }
-	| { kind: 'member'; object: ast.Expr; dotOffset: number }
-	| { kind: 'tableKeyExpr'; table: ast.TableDecl }
-	| { kind: 'matchKind'; table: ast.TableDecl }
-	| { kind: 'tableActionList'; table: ast.TableDecl; existing: string[] }
-	| { kind: 'defaultAction'; table: ast.TableDecl; listed: string[] }
-	| { kind: 'tableProperty'; table: ast.TableDecl; present: string[] }
+	| { kind: 'member'; object: ast.Expr }
+	| { kind: 'tableKeyExpr' }
+	| { kind: 'matchKind' }
+	| { kind: 'tableActionList'; existing: string[] }
+	| { kind: 'defaultAction'; listed: string[] }
+	| { kind: 'tableProperty'; present: string[] }
 	| { kind: 'annotation' }
-	| { kind: 'includePath'; system: boolean; prefix: string }
+	| { kind: 'includePath'; prefix: string }
 	| { kind: 'type' }
-	| { kind: 'parserBody'; parser: ast.ParserDecl }
-	| { kind: 'controlBody'; control: ast.ControlDecl }
-	| { kind: 'statement'; control?: ast.ControlDecl; parser?: ast.ParserDecl }
+	| { kind: 'parserBody' }
+	| { kind: 'controlBody' }
+	| { kind: 'statement'; control?: ast.ControlDecl }
 	| { kind: 'topLevel' }
+	| { kind: 'newName' }
 	| { kind: 'expression' };
 
 /** Where completion was asked: the tokens before it and the nodes around it. */
@@ -54,14 +55,41 @@ export function completionContextAt(analysis: Analysis, tokens: readonly Token[]
 	if (include) {
 		return include;
 	}
-	const at: CompletionSite = {
+	const typedWordStart = wordStart(analysis.unit.text, offset);
+	const site: CompletionSite = {
 		analysis,
 		tokens,
 		offset,
-		before: significantTokensBefore(tokens, wordStart(analysis.unit.text, offset)),
+		before: significantTokensBefore(tokens, typedWordStart),
 		path: nodePathAt(analysis.program, offset)
 	};
-	return syntaxContext(at) ?? parserContext(at) ?? tableContext(at) ?? controlContext(at) ?? fallbackContext(at);
+	return (
+		newNameContext(site) ??
+		syntaxContext(site) ??
+		parserContext(site) ??
+		tableContext(site) ??
+		controlContext(site) ??
+		fallbackContext(site)
+	);
+}
+
+/** Keywords followed by the name being declared, which no candidate can be. */
+const DECLARES_NAME: ReadonlySet<T> = new Set([
+	T.Action,
+	T.Control,
+	T.Enum,
+	T.Extern,
+	T.Header,
+	T.HeaderUnion,
+	T.Package,
+	T.Parser,
+	T.State,
+	T.Struct,
+	T.Table
+]);
+
+function newNameContext({ before }: CompletionSite): CompletionContext | undefined {
+	return before[0] && DECLARES_NAME.has(before[0].kind) ? { kind: 'newName' } : undefined;
 }
 
 /** After `@`, an annotation; after `.`, the members of what precedes it. */
@@ -74,16 +102,15 @@ function syntaxContext({ before, analysis }: CompletionSite): CompletionContext 
 		return undefined;
 	}
 	const object = expressionEndingAt(analysis.program, previous.span.start);
-	return object ? { kind: 'member', object, dotOffset: previous.span.start } : undefined;
+	return object ? { kind: 'member', object } : undefined;
 }
 
-function parserContext(at: CompletionSite): CompletionContext | undefined {
-	const { before, path, offset, tokens } = at;
-	const parser = findAncestor<ast.ParserDecl>(path, 'ParserDecl');
+function parserContext({ before, path, offset, tokens }: CompletionSite): CompletionContext | undefined {
+	const parser = findAncestor(path, 'ParserDecl');
 	if (!parser) {
 		return undefined;
 	}
-	const state = findAncestor<ast.ParserState>(path, 'ParserState');
+	const state = findAncestor(path, 'ParserState');
 	if (before[0]?.kind === T.Transition) {
 		return { kind: 'transitionTarget', parser };
 	}
@@ -96,50 +123,53 @@ function parserContext(at: CompletionSite): CompletionContext | undefined {
 		// After a `:` the offering is a state; before it, a label value.
 		return lastSeparatorIsColon(before)
 			? { kind: 'selectCaseTarget', parser, select }
-			: { kind: 'selectCaseValue', parser, select, existing: [...select.cases] };
+			: { kind: 'selectCaseValue', select, existing: [...select.cases] };
 	}
 	if (state) {
-		return insideExtractCall(tokens, offset) ? { kind: 'extractArgument', parser } : { kind: 'statement', parser };
+		return insideExtractCall(tokens, offset) ? { kind: 'extractArgument', parser } : { kind: 'statement' };
 	}
-	return contains(parser.bodySpan, offset) ? { kind: 'parserBody', parser } : undefined;
+	return contains(parser.bodySpan, offset) ? { kind: 'parserBody' } : undefined;
 }
 
 function tableContext({ before, path, offset }: CompletionSite): CompletionContext | undefined {
-	const table = findAncestor<ast.TableDecl>(path, 'TableDecl');
+	const table = findAncestor(path, 'TableDecl');
 	if (!table || !contains(table.bodySpan, offset)) {
 		return undefined;
 	}
 	const property = enclosingProperty(table, offset);
 
 	if (property?.kind === 'KeyProperty') {
-		return lastSeparatorIsColon(before) ? { kind: 'matchKind', table } : { kind: 'tableKeyExpr', table };
+		return lastSeparatorIsColon(before) ? { kind: 'matchKind' } : { kind: 'tableKeyExpr' };
 	}
 	if (property?.kind === 'ActionsProperty') {
-		return { kind: 'tableActionList', table, existing: property.actions.map((a) => a.name.text) };
+		return { kind: 'tableActionList', existing: property.actions.map((a) => a.name.text) };
 	}
 	const isDefaultAction =
 		(property?.kind === 'GenericProperty' && property.name.text === 'default_action') ||
 		// `default_action = ▸` before the property node exists.
 		(before[0]?.kind === T.Assign && before[1]?.text === 'default_action');
 	if (isDefaultAction) {
-		return { kind: 'defaultAction', table, listed: listedActions(table) };
+		return { kind: 'defaultAction', listed: listedActions(table) };
 	}
 	if (before[0]?.kind === T.Assign) {
 		return { kind: 'expression' };
 	}
-	return { kind: 'tableProperty', table, present: table.properties.map(propertyName).filter((name): name is string => name !== undefined) };
+	return {
+		kind: 'tableProperty',
+		present: table.properties.map(propertyName).filter((name): name is string => name !== undefined)
+	};
 }
 
 function controlContext({ path, offset }: CompletionSite): CompletionContext | undefined {
-	const control = findAncestor<ast.ControlDecl>(path, 'ControlDecl');
+	const control = findAncestor(path, 'ControlDecl');
 	if (!control) {
 		return undefined;
 	}
 	const inApply = control.body ? contains(control.body.span, offset) : false;
-	if (inApply || findAncestor<ast.ActionDecl>(path, 'ActionDecl')) {
+	if (inApply || findAncestor(path, 'ActionDecl')) {
 		return { kind: 'statement', control };
 	}
-	return contains(control.bodySpan, offset) ? { kind: 'controlBody', control } : undefined;
+	return contains(control.bodySpan, offset) ? { kind: 'controlBody' } : undefined;
 }
 
 function fallbackContext({ before, path }: CompletionSite): CompletionContext {
@@ -149,24 +179,19 @@ function fallbackContext({ before, path }: CompletionSite): CompletionContext {
 	return path.length <= 1 ? { kind: 'topLevel' } : { kind: 'expression' };
 }
 
-// --------------------------------------------------------------------- helpers
-
-function findAncestor<N extends ast.AnyNode>(path: readonly ast.AnyNode[], kind: N['kind']): N | undefined {
-	for (let i = path.length - 1; i >= 0; i--) {
-		if (path[i]!.kind === kind) {
-			return path[i] as N;
-		}
-	}
-	return undefined;
+function findAncestor<K extends ast.AnyNode['kind']>(path: readonly ast.AnyNode[], kind: K): NodeOfKind<K> | undefined {
+	return path.findLast((node): node is NodeOfKind<K> => node.kind === kind);
 }
 
+type NodeOfKind<K extends ast.AnyNode['kind']> = Extract<ast.AnyNode, { kind: K }>;
+
 function enclosingSelect(path: readonly ast.AnyNode[], offset: number): ast.SelectExpr | undefined {
-	const select = findAncestor<ast.SelectExpr>(path, 'SelectExpr');
+	const select = findAncestor(path, 'SelectExpr');
 	if (select) {
 		return select;
 	}
 	// The cursor may sit in the gap between the parsed nodes.
-	const transition = findAncestor<ast.TransitionStmt>(path, 'TransitionStmt');
+	const transition = findAncestor(path, 'TransitionStmt');
 	if (transition?.select && contains(transition.select.span, offset)) {
 		return transition.select;
 	}
@@ -174,16 +199,14 @@ function enclosingSelect(path: readonly ast.AnyNode[], offset: number): ast.Sele
 }
 
 function enclosingProperty(table: ast.TableDecl, offset: number): ast.TableProperty | undefined {
-	for (const property of table.properties) {
-		const body =
-			property.kind === 'KeyProperty' || property.kind === 'ActionsProperty' || property.kind === 'EntriesProperty'
-				? property.bodySpan
-				: property.span;
-		if (contains(body, offset)) {
-			return property;
-		}
-	}
-	return undefined;
+	return table.properties.find((property) => contains(propertyBodySpan(property), offset));
+}
+
+/** The braces of a list property, or the whole of a `name = value` one. */
+function propertyBodySpan(property: ast.TableProperty): Span {
+	const hasListBody =
+		property.kind === 'KeyProperty' || property.kind === 'ActionsProperty' || property.kind === 'EntriesProperty';
+	return hasListBody ? property.bodySpan : property.span;
 }
 
 function propertyName(property: ast.TableProperty): string | undefined {
@@ -232,15 +255,9 @@ function significantTokensBefore(tokens: readonly Token[], offset: number): Toke
 	return before.reverse();
 }
 
-/**
- * True when the nearest structural separator before the cursor is a `:`.
- *
- * Distinguishes the two halves of `label: target` in a select arm and of
- * `expr: matchKind` in a key list, which is the whole difference between
- * offering values and offering state names.
- */
-const STATEMENT_BOUNDARIES: ReadonlySet<T> = new Set([T.Semicolon, T.LBrace, T.RBrace]);
-const LIST_SEPARATORS: ReadonlySet<T> = new Set([...STATEMENT_BOUNDARIES, T.Comma]);
+const LIST_SEPARATORS: ReadonlySet<T> = new Set([T.Semicolon, T.LBrace, T.RBrace, T.Comma]);
+
+/** True after the `:` of `label: state` or `expr: matchKind`, where the candidates change kind. */
 
 function lastSeparatorIsColon(before: readonly Token[]): boolean {
 	for (const token of before) {
@@ -254,28 +271,10 @@ function lastSeparatorIsColon(before: readonly Token[]): boolean {
 	return false;
 }
 
-/** True when the cursor is inside the argument list of a `...extract(` call. */
+/** True when the cursor is inside the argument list of a `...extract(` or `...emit(` call. */
 function insideExtractCall(tokens: readonly Token[], offset: number): boolean {
-	let depth = 0;
-	for (let i = tokens.length - 1; i >= 0; i--) {
-		const token = tokens[i]!;
-		if (token.span.start >= offset) {
-			continue;
-		}
-
-		if (token.kind === T.RParen) {
-			depth++;
-		} else if (token.kind === T.LParen) {
-			if (depth === 0) {
-				const callee = tokens[i - 1];
-				return callee?.text === 'extract' || callee?.text === 'emit';
-			}
-			depth--;
-		} else if (STATEMENT_BOUNDARIES.has(token.kind)) {
-			return false;
-		}
-	}
-	return false;
+	const callee = enclosingCall(tokens, offset)?.callee.text;
+	return callee === 'extract' || callee === 'emit';
 }
 
 /** The expression node whose span ends exactly at `offset`, for `x.▸`. */
@@ -327,7 +326,7 @@ function isTypePosition(before: readonly Token[], path: readonly ast.AnyNode[]):
 	}
 
 	// Inside a struct or header body, every element starts with a type.
-	const struct = findAncestor<ast.StructLikeDecl>(path, 'StructLikeDecl');
+	const struct = findAncestor(path, 'StructLikeDecl');
 	if (struct && (previous.kind === T.LBrace || previous.kind === T.Semicolon)) {
 		return true;
 	}
@@ -342,5 +341,5 @@ function includePathContext(text: string, offset: number): CompletionContext | u
 	if (!match) {
 		return undefined;
 	}
-	return { kind: 'includePath', system: match[1] === '<', prefix: match[2]! };
+	return { kind: 'includePath', prefix: match[2]! };
 }

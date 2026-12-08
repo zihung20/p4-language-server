@@ -1,6 +1,5 @@
 import type { Location, Range } from 'vscode-languageserver';
-import type { Span } from '../lexer/token.js';
-import type { Analysis } from '../analysis/analyzer.js';
+import type { Analysis, Span } from '../frontend/index.js';
 
 /** The start of a file: where go-to-definition on an `#include` lands. */
 export const FILE_START: Range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };

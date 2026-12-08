@@ -1,0 +1,8 @@
+{
+  "id": "pna-tc",
+  "architecture": "pna",
+  "target": "tc",
+  "detect": {
+    "includes": ["tc/pna.p4"]
+  }
+}

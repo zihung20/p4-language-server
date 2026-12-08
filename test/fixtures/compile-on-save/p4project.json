@@ -1,0 +1,8 @@
+{
+  "targets": {
+    "bmv2": {
+      "entries": ["a.p4", "b.p4"],
+      "compiler": { "wrapper": ["node", "../fake-compiler/compiler.ts"] }
+    }
+  }
+}

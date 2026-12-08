@@ -1,36 +1,34 @@
-import * as fs from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import * as path from 'node:path';
-import { URI } from 'vscode-uri';
-import { uriToPath } from './uri.js';
+import { isInside, pathToUri, uriToPath } from './uri.js';
 
 export interface IncludeResolution {
 	/** The `#include` target as written. */
 	readonly target: string;
-	/** Resolved file URI, or `undefined` when the file could not be found. */
 	readonly uri?: string;
 	readonly searched: readonly string[];
 }
 
 export interface FileStoreOptions {
-	/** Extra directories from the `p4.includePaths` setting. */
-	readonly userPaths: readonly string[];
-	/** The extension's bundled `stdlib/`. */
-	readonly bundledPath?: string;
+	/** Searched by every program: the always-on packs' include folders (`core.p4`). */
+	readonly libraryPaths: readonly string[];
+}
+
+/** A file read from disk, kept until its modification time changes. */
+interface DiskFile {
+	readonly mtimeMs: number;
+	readonly text: string;
 }
 
 /** File text with open editor buffers taking precedence over disk. */
 export class FileStore {
 	private readonly overlays = new Map<string, string>();
-	private readonly disk = new Map<string, { mtimeMs: number; text: string }>();
+	private readonly disk = new Map<string, DiskFile>();
 
 	constructor(private options: FileStoreOptions) {}
 
-	get userPaths(): readonly string[] {
-		return this.options.userPaths;
-	}
-
-	get bundledPath(): string | undefined {
-		return this.options.bundledPath;
+	get libraryPaths(): readonly string[] {
+		return this.options.libraryPaths;
 	}
 
 	setOptions(options: FileStoreOptions): void {
@@ -45,31 +43,13 @@ export class FileStore {
 		}
 	}
 
-	hasOverlay(uri: string): boolean {
-		return this.overlays.has(uri);
+	/** The files open in the editor: every one has an overlay from the moment it opens until it closes. */
+	overlayUris(): string[] {
+		return [...this.overlays.keys()];
 	}
 
 	getText(uri: string): string | undefined {
-		const overlay = this.overlays.get(uri);
-		if (overlay !== undefined) {
-			return overlay;
-		}
-		const filePath = uriToPath(uri);
-		if (!filePath) {
-			return undefined;
-		}
-		try {
-			const mtimeMs = fs.statSync(filePath).mtimeMs;
-			const cached = this.disk.get(uri);
-			if (cached?.mtimeMs === mtimeMs) {
-				return cached.text;
-			}
-			const text = fs.readFileSync(filePath, 'utf8');
-			this.disk.set(uri, { mtimeMs, text });
-			return text;
-		} catch {
-			return undefined;
-		}
+		return this.overlays.get(uri) ?? this.readDisk(uri);
 	}
 
 	invalidate(uri: string): void {
@@ -78,49 +58,70 @@ export class FileStore {
 
 	/**
 	 * Search order follows cpp as p4c runs it: the includer's folder (quoted form
-	 * only), user paths, pack paths, the bundled library. An angle include still
-	 * falls back to the includer's folder, since real programs write
-	 * `#include <local.p4>`.
+	 * only), `searchPaths` (the project's include paths, then the pack's), the
+	 * always-on library. An angle include still falls back to the includer's
+	 * folder, since real programs write `#include <local.p4>`.
 	 */
-	resolve(target: string, system: boolean, fromUri: string, packPaths: readonly string[] = []): IncludeResolution {
+	resolve(
+		target: string,
+		isAngled: boolean,
+		fromUri: string,
+		searchPaths: readonly string[] = []
+	): IncludeResolution {
 		const fromPath = uriToPath(fromUri);
-		const local = fromPath ? [path.dirname(fromPath)] : [];
-		const bundled = this.options.bundledPath ? [this.options.bundledPath] : [];
-		const dirs = [...(system ? [] : local), ...this.options.userPaths, ...packPaths, ...bundled, ...(system ? local : [])];
+		const includerFolder = fromPath ? [path.dirname(fromPath)] : [];
+		const libraryPaths = this.options.libraryPaths;
+		const dirs = isAngled
+			? [...searchPaths, ...libraryPaths, ...includerFolder]
+			: [...includerFolder, ...searchPaths, ...libraryPaths];
 		const searched: string[] = [];
 		for (const dir of dirs) {
 			const candidate = path.resolve(dir, target);
 			searched.push(candidate);
 			if (this.exists(candidate)) {
-				return { target, uri: URI.file(candidate).toString(), searched };
+				return { target, uri: pathToUri(candidate), searched };
 			}
 		}
 		return { target, searched };
 	}
 
-	/** True for files in the bundled library or a pack's `p4include/`, which must not be edited. */
+	/** True for files in the always-on library or the unit's pack, which must not be edited. */
 	isLibrary(uri: string, packPaths: readonly string[] = []): boolean {
 		const filePath = uriToPath(uri);
 		if (!filePath) {
 			return false;
 		}
-		const roots = [...(this.options.bundledPath ? [this.options.bundledPath] : []), ...packPaths];
+		const roots = [...this.options.libraryPaths, ...packPaths];
 		return roots.some((root) => isInside(root, filePath));
 	}
 
+	private readDisk(uri: string): string | undefined {
+		const filePath = uriToPath(uri);
+		if (!filePath) {
+			return undefined;
+		}
+		try {
+			const mtimeMs = statSync(filePath).mtimeMs;
+			const cached = this.disk.get(uri);
+			if (cached?.mtimeMs === mtimeMs) {
+				return cached.text;
+			}
+			const text = readFileSync(filePath, 'utf8');
+			this.disk.set(uri, { mtimeMs, text });
+			return text;
+		} catch {
+			return undefined;
+		}
+	}
+
 	private exists(filePath: string): boolean {
-		if (this.overlays.has(URI.file(filePath).toString())) {
+		if (this.overlays.has(pathToUri(filePath))) {
 			return true;
 		}
 		try {
-			return fs.statSync(filePath).isFile();
+			return statSync(filePath).isFile();
 		} catch {
 			return false;
 		}
 	}
-}
-
-function isInside(root: string, filePath: string): boolean {
-	const relative = path.relative(root, filePath);
-	return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
 }

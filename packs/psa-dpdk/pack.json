@@ -1,0 +1,8 @@
+{
+  "id": "psa-dpdk",
+  "architecture": "psa",
+  "target": "dpdk",
+  "detect": {
+    "includes": ["dpdk/psa.p4"]
+  }
+}

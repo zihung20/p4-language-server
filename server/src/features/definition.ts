@@ -1,22 +1,22 @@
 import type { Location } from 'vscode-languageserver';
-import { includeAt, referenceAt } from '../analysis/locate.js';
 import { FILE_START, isDefined, locationOf } from './locations.js';
-import { tokenAt, type Cursor } from './cursor.js';
+import type { Cursor } from './cursor.js';
 
-export function computeDefinition({ analysis, offset, tokens }: Cursor): Location[] {
-	const include = includeAt(analysis, offset);
+/** Where the name, `#include` or macro at the cursor is declared. */
+export function computeDefinition({ analysis, offset }: Cursor): Location[] {
+	const include = analysis.includeAt(offset);
 	if (include?.uri) {
 		return [{ uri: include.uri, range: FILE_START }];
 	}
 
-	const reference = referenceAt(analysis, offset);
+	const reference = analysis.referenceAt(offset);
 	if (reference?.symbol) {
 		return [locationOf(analysis, reference.symbol.nameSpan)].filter(isDefined);
 	}
 
-	const token = tokenAt(tokens, offset);
-	if (token?.expandedFrom) {
-		return [locationOf(analysis, token.expandedFrom.definedAt)].filter(isDefined);
+	const macroUse = analysis.macroUseAt(offset);
+	if (macroUse) {
+		return [locationOf(analysis, macroUse.expansion.definedAt)].filter(isDefined);
 	}
 
 	return [];

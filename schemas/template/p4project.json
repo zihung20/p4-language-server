@@ -1,0 +1,41 @@
+// Every key, set to its default: copied as it is, this file changes nothing.
+// Delete the keys you keep at their default.
+{
+  // The target used until you pick one in the status bar.
+  // "default": "bmv2",
+
+  // Without targets, they are detected from the #include lines.
+  // "targets": {
+  //   "bmv2": {
+  //     "pack": "v1model-bmv2",
+  //     "entries": ["targets/bmv2/main.p4"],
+  //     "defines": {},
+  //     "compiler": { "wrapper": ["ssh", "build-vm"], "pathMap": { "/Users/me/proj": "/home/me/proj" } }
+  //   }
+  // },
+
+  // Flags for #ifdef, like -D: -DPROFILE=2 is "PROFILE": "2".
+  "defines": {},
+
+  // Folders searched for #include, like -I. Relative to this file.
+  "includePaths": [],
+
+  // Globs to skip, on top of node_modules, .git, build and testdata.
+  "exclude": [],
+
+  // The most entries auto-detect accepts before it gives up.
+  "maxAutoEntries": 20,
+
+  // Your own packs, on top of the shipped ones. Loaded only in a trusted folder.
+  "packs": [],
+
+  "compiler": {
+    // Run the target's compiler on save, when it is installed.
+    "enabled": true,
+    // Compile for every target that uses the saved file.
+    "allTargets": false
+  },
+
+  // Severity per problem code, e.g. "unreachable-state": "off".
+  "rules": {}
+}

@@ -1,13 +1,21 @@
 {
-  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "client/src/extension.ts",
-    "server/src/lsp/server.ts",
+    "server/src/lsp/connection/server.ts",
     "test/**/*.ts",
-    "tools/*.ts",
+    "tools/**/*.ts",
     "docs/.vitepress/theme/renderMermaid.ts",
     "docs/.vitepress/data/*.data.ts"
   ],
-  "project": ["server/src/**/*.ts", "client/src/**/*.ts", "shared/**/*.ts", "test/**/*.ts", "tools/**/*.ts", "docs/.vitepress/**/*.ts"],
+  "project": [
+    "server/src/**/*.ts",
+    "client/src/**/*.ts",
+    "shared/**/*.ts",
+    "test/**/*.ts",
+    "tools/**/*.ts",
+    "docs/.vitepress/**/*.ts"
+  ],
+  "ignoreBinaries": ["ffmpeg"],
   "ignoreExportsUsedInFile": true
 }

@@ -1,0 +1,75 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "P4 pack",
+  "description": "What the P4 language server knows about one architecture on one target: its headers, how it is detected, and its compiler.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "<architecture>-<target>, the same as the folder name, such as v1model-bmv2."
+    },
+    "architecture": {
+      "type": "string",
+      "description": "The architecture, such as v1model."
+    },
+    "target": {
+      "type": "string",
+      "description": "The device that runs it, such as bmv2. Names the auto-detected target."
+    },
+    "alwaysOn": {
+      "type": "boolean",
+      "default": false,
+      "description": "Put the headers on every program's include path without detecting the pack. Only core sets it."
+    },
+    "detect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "includes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "An entry that includes one of these, as written, uses this pack; the longest match wins."
+        }
+      }
+    },
+    "includePaths": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": ["p4include"],
+      "description": "Folders searched for #include <...>, relative to the pack."
+    },
+    "defines": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "Macros set for every unit of this pack."
+    },
+    "rules": {
+      "type": "string",
+      "description": "The file of the pack's own rules, such as rules.js. Rules load only when this names the file, and only in a trusted workspace."
+    },
+    "compiler": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command"],
+      "properties": {
+        "command": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The compiler's argv. ${entry}, ${includePaths}, ${defines} and ${tmp} are filled in per entry."
+        },
+        "errorFormats": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Regexes with named groups file, line, col, severity and message. Defaults to p4c's two message styles."
+        },
+        "enabledByDefault": {
+          "type": "boolean",
+          "default": true,
+          "description": "false keeps compile-on-save off until a target in p4project.json sets compiler."
+        }
+      }
+    }
+  }
+}

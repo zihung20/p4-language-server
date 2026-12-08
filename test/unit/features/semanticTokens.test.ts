@@ -3,13 +3,20 @@ import assert from 'node:assert/strict';
 import { computeSemanticTokens, SEMANTIC_TOKENS_LEGEND } from '../../../server/src/features/semanticTokens.js';
 import { fixture, program } from '../../helpers/featureFixture.js';
 
+/** One semantic token, decoded back to its text, type and modifiers. */
+interface DecodedToken {
+	readonly text: string;
+	readonly type: string;
+	readonly modifiers: string[];
+}
+
 describe('semantic tokens', () => {
 	/** Decodes the flat token array into `{ text, type, modifiers }` records. */
-	function decode(source: string) {
+	function decode(source: string): DecodedToken[] {
 		const f = fixture(source);
 		const { data } = computeSemanticTokens(f.analysis, f.uri);
 		const lines = f.analysis.unit.text.split('\n');
-		const result: Array<{ text: string; type: string; modifiers: string[] }> = [];
+		const result: DecodedToken[] = [];
 
 		let line = 0;
 		let character = 0;
@@ -26,7 +33,9 @@ describe('semantic tokens', () => {
 			result.push({
 				text: (lines[line] ?? '').slice(character, character + length),
 				type: SEMANTIC_TOKENS_LEGEND.tokenTypes[typeIndex]!,
-				modifiers: SEMANTIC_TOKENS_LEGEND.tokenModifiers.filter((_, index) => (modifierBits & (1 << index)) !== 0)
+				modifiers: SEMANTIC_TOKENS_LEGEND.tokenModifiers.filter(
+					(_, index) => (modifierBits & (1 << index)) !== 0
+				)
 			});
 		}
 		return result;
@@ -81,8 +90,8 @@ control C(inout headers hdr) { apply { } }`);
 		assert.ok(hdr?.modifiers.includes('inout'));
 	});
 
-	it('greys out a region excluded by the preprocessor', () => {
+	it('leaves code excluded by the preprocessor to the inactive ranges', () => {
 		const tokens = decode('#if 0\nheader dead_t { }\n#endif\nheader live_t { }');
-		assert.ok(tokens.some((t) => t.modifiers.includes('inactive')));
+		assert.ok(!tokens.some((t) => t.type === 'comment'));
 	});
 });

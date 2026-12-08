@@ -1,8 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { globSync } from 'tinyglobby';
 import { defineLoader } from 'vitepress';
+import {
+	BUILTIN_PACK_RULES,
+	CORE_RULES,
+	type Rule
+} from '../../../server/src/frontend/semantics/checks/rules/index.ts';
 
 // Tables the docs show, read from the code at build time so they cannot drift.
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -14,24 +19,11 @@ export interface Row {
 
 export interface SourceData {
 	readonly settings: Row[];
+	readonly projectKeys: Row[];
+	readonly packs: Row[];
 	readonly commands: Row[];
 	readonly rules: Row[];
 	readonly codes: Row[];
-	readonly bench: Bench;
-}
-
-export interface Bench {
-	readonly environment: Row;
-	readonly budgetMs: number;
-	readonly workloads: Row[];
-	/** One row per measured step, a column per workload (in ms), plus each stage's share of a keystroke. */
-	readonly rows: Row[];
-}
-
-interface BenchResults {
-	readonly environment: Row;
-	readonly budgetMs: number;
-	readonly workloads: { name: string; description: string; rows: { group: string; step: string; ms: number }[] }[];
 }
 
 declare const data: SourceData;
@@ -41,89 +33,162 @@ interface ConfigProperty {
 	readonly default?: unknown;
 	readonly description?: string;
 	readonly markdownDescription?: string;
+	readonly properties?: Record<string, ConfigProperty>;
+	readonly additionalProperties?: ConfigProperty | boolean;
+}
+
+interface Command {
+	readonly command: string;
+	readonly title: string;
+	readonly category?: string;
+}
+
+interface Contributions {
+	readonly configuration: { readonly properties: Record<string, ConfigProperty> };
+	readonly commands: readonly Command[];
 }
 
 interface Manifest {
-	readonly contributes: {
-		readonly configuration: { readonly properties: Record<string, ConfigProperty> };
-		readonly commands: readonly { readonly command: string; readonly title: string; readonly category?: string }[];
+	readonly contributes: Contributions;
+}
+
+function row(name: string, property: ConfigProperty): Row {
+	return {
+		name,
+		default: property.default === undefined ? '' : JSON.stringify(property.default).replace(/,/g, ', '),
+		description: property.markdownDescription ?? property.description ?? ''
 	};
 }
 
 function settings(manifest: Manifest): Row[] {
-	return Object.entries(manifest.contributes.configuration.properties).map(([name, property]) => ({
-		name,
-		default: JSON.stringify(property.default),
-		description: property.markdownDescription ?? property.description ?? ''
-	}));
+	return Object.entries(manifest.contributes.configuration.properties).map(([name, property]) => row(name, property));
+}
+
+/** Every key of `p4project.json`, from its schema; an object's keys are listed as `parent.key`. */
+function projectKeys(): Row[] {
+	const schema: ConfigProperty = JSON.parse(read('schemas/p4project.schema.json'));
+	const walk = (prefix: string, properties: Record<string, ConfigProperty>): Row[] =>
+		Object.entries(properties).flatMap(([key, property]) => {
+			const name = `${prefix}${key}`;
+			const each =
+				typeof property.additionalProperties === 'object'
+					? property.additionalProperties.properties
+					: undefined;
+			if (property.properties) {
+				return walk(`${name}.`, property.properties);
+			}
+			return [row(name, property), ...(each ? walk(`${name}.<name>.`, each) : [])];
+		});
+	return walk('', schema.properties ?? {});
+}
+
+interface PackCompiler {
+	readonly command: readonly string[];
+	readonly enabledByDefault?: boolean;
+}
+
+interface PackManifest {
+	readonly id: string;
+	readonly alwaysOn?: boolean;
+	readonly detect?: { readonly includes?: readonly string[] };
+	readonly compiler?: PackCompiler;
+}
+
+interface PackFolder {
+	readonly pack: PackManifest;
+	readonly folder: string;
+}
+
+/** The packs in `packs/`, which ship with the extension, and what each adds beyond its headers. */
+function packs(ruleRows: Row[]): Row[] {
+	return globSync('packs/*/pack.json', { cwd: ROOT })
+		.map((file): PackFolder => ({ pack: JSON.parse(read(file)), folder: path.dirname(file) }))
+		.sort(
+			(a, b) =>
+				Number(b.pack.alwaysOn ?? false) - Number(a.pack.alwaysOn ?? false) ||
+				a.pack.id.localeCompare(b.pack.id)
+		)
+		.map(({ pack, folder }) => {
+			const compiler = pack.compiler;
+			return {
+				pack: pack.id,
+				'selected by': pack.alwaysOn
+					? 'every program'
+					: (pack.detect?.includes ?? []).map((name) => `\`<${name}>\``).join(', '),
+				'hover docs': existsSync(path.join(ROOT, folder, 'docs.json')) ? 'yes' : '',
+				rules: ruleRows
+					.filter((rule) => rule.pack === pack.id)
+					.map((rule) => `\`${rule.id}\``)
+					.join(', '),
+				compiler: compiler
+					? `\`${compiler.command[0]}\`${compiler.enabledByDefault === false ? ', once a target sets `compiler`' : ''}`
+					: ''
+			};
+		});
 }
 
 function commands(manifest: Manifest): Row[] {
-	return manifest.contributes.commands.map((c) => ({ title: `${c.category ?? 'P4'}: ${c.title}`, command: c.command }));
+	return manifest.contributes.commands.map((c) => ({
+		title: `${c.category ?? 'P4'}: ${c.title}`,
+		command: c.command
+	}));
 }
 
-/** Each built-in rule's fields, and which pack lists it in `rules/index.ts`. */
+/** Each built-in rule and which pack it comes with. */
 function rules(): Row[] {
-	const index = read('server/src/rules/index.ts');
-	const owner = (name: string): string => {
-		if (new RegExp(`CORE_RULES[^=]*= \\[[^\\]]*\\b${name}\\b`).test(index)) {
-			return 'every pack';
-		}
-		return new RegExp(`(\\w+): \\[[^\\]]*\\b${name}\\b`).exec(index)?.[1] ?? 'unlisted';
-	};
-	return globSync('server/src/rules/builtin/*.ts', { cwd: ROOT }).map((file) => {
-		const text = read(file);
-		const field = (key: string): string => new RegExp(`${key}: '([^']*)'`).exec(text)?.[1] ?? '';
-		const name = /export const (\w+)/.exec(text)?.[1] ?? '';
-		return {
-			id: field('id'),
-			severity: field('defaultSeverity'),
-			pack: owner(name),
-			params: /params: (\{[^}]*\})/.exec(text)?.[1] ?? '',
-			description: field('description'),
-			file: file.replace('server/src/', '')
-		};
+	const toRow = (rule: Rule, pack: string): Row => ({
+		id: rule.id,
+		severity: rule.defaultSeverity,
+		pack,
+		params: Object.entries(rule.params ?? {})
+			.map(([key, value]) => `${key}: ${String(value)}`)
+			.join(', '),
+		description: rule.description
 	});
+	return [
+		...CORE_RULES.map((rule) => toRow(rule, 'every pack')),
+		...Object.entries(BUILTIN_PACK_RULES).flatMap(([pack, list]) => list.map((rule) => toRow(rule, pack)))
+	];
 }
 
-const CODE =
-	/code: '([a-z]+(?:-[a-z]+)*)'|\b(?:report|unresolved)\((?:[^;]|;(?!\s*\n))*?'([a-z]+(?:-[a-z]+)+)'(?:,\s*'(error|warning|info)')?,?\s*\)/gs;
-
-/** Every diagnostic code the server itself reports, with where and how severe. */
-function codes(): Row[] {
-	return globSync('server/src/{analysis,parser,preproc,unit}/**/*.ts', { cwd: ROOT })
-		.flatMap((file) => {
-			const text = read(file);
-			return [...text.matchAll(CODE)].map((match) => {
-				const before = text.slice(Math.max(0, match.index - 400), match.index);
-				const nearby = [...before.matchAll(/severity: '(\w+)'/g)].at(-1)?.[1];
-				const severity = match[2] ? (match[3] ?? 'error') : (nearby ?? 'varies');
-				const line = text.slice(0, match.index).split('\n').length;
-				return { code: match[1] ?? match[2] ?? '', severity, where: `${file.replace('server/src/', '')}:${line}` };
-			});
-		})
-		.sort((a, b) => a.where.localeCompare(b.where, 'en', { numeric: true }));
+/** Every code the server reports, from `frontend/semantics/problems/codes.ts`, with its severity and meaning. */
+function codes(CODES: Codes): Row[] {
+	return Object.entries(CODES).map(([code, entry]) => ({ code, ...entry }));
 }
 
-/** `test/bench/results.json`, written by `npm run bench`, pivoted for the docs. */
-function bench(): Bench {
-	const results = JSON.parse(read('test/bench/results.json')) as BenchResults;
-	const largest = results.workloads.at(-1);
-	const keystroke = largest?.rows.find((r) => r.group === 'edit')?.ms ?? 0;
-	const rows = (results.workloads[0]?.rows ?? []).map(({ group, step }) => {
-		const columns = Object.fromEntries(results.workloads.map((w) => [w.name, (w.rows.find((r) => r.step === step)?.ms ?? 0).toFixed(2)]));
-		const ms = largest?.rows.find((r) => r.step === step)?.ms ?? 0;
-		const share = group === 'stage' && keystroke > 0 ? `${Math.round((100 * ms) / keystroke)}%` : '';
-		return { group, step, ...columns, share };
-	});
-	const workloads = results.workloads.map(({ name, description }) => ({ name, description }));
-	return { environment: results.environment, budgetMs: results.budgetMs, workloads, rows };
+type Codes = typeof import('../../../server/src/frontend/semantics/problems/codes.ts').CODES;
+
+interface CodesModule {
+	readonly CODES: Codes;
+}
+
+/**
+ * Imported when the loader runs, so VitePress's esbuild never bundles server code: that
+ * esbuild is older than ours and warns on the server's ES2024 target.
+ */
+async function loadCodes(): Promise<Codes> {
+	const url = new URL('../../../server/src/frontend/semantics/problems/codes.ts', import.meta.url).href;
+	const module: CodesModule = await import(url);
+	return module.CODES;
 }
 
 export default defineLoader({
-	watch: ['../../../package.json', '../../../server/src/**/*.ts', '../../../test/bench/results.json'],
-	load(): SourceData {
-		const manifest = JSON.parse(read('package.json')) as Manifest;
-		return { settings: settings(manifest), commands: commands(manifest), rules: rules(), codes: codes(), bench: bench() };
+	watch: [
+		'../../../package.json',
+		'../../../schemas/*.json',
+		'../../../packs/*/pack.json',
+		'../../../server/src/**/*.ts'
+	],
+	async load(): Promise<SourceData> {
+		const manifest: Manifest = JSON.parse(read('package.json'));
+		const ruleRows = rules();
+		return {
+			settings: settings(manifest),
+			projectKeys: projectKeys(),
+			packs: packs(ruleRows),
+			commands: commands(manifest),
+			rules: ruleRows,
+			codes: codes(await loadCodes())
+		};
 	}
 });

@@ -1,0 +1,9 @@
+{
+  "defines": { "WIDE": "1" },
+  "includePaths": ["include"],
+  "rules": {
+    "tna/condition-width": { "severity": "error", "limitBits": 48 },
+    "unreachable-state": "off",
+    "select-no-default": "error"
+  }
+}

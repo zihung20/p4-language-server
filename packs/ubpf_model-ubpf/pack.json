@@ -1,0 +1,8 @@
+{
+  "id": "ubpf_model-ubpf",
+  "architecture": "ubpf_model",
+  "target": "ubpf",
+  "detect": {
+    "includes": ["ubpf_model.p4"]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "pna-bmv2",
+  "architecture": "pna",
+  "target": "bmv2",
+  "detect": {
+    "includes": ["bmv2/pna.p4"]
+  }
+}

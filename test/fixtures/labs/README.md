@@ -1,8 +1,8 @@
 # Lab program fixtures
 
 Real v1model programs used as a parse-and-bind regression corpus by
-`test/parser.test.ts` and `test/analysis.test.ts`. Every file here must parse
-and bind with no errors; they are frozen copies, not live working files.
+`test/unit/frontend/frontend.test.ts`. Every file here must parse and
+bind with no errors; they are frozen copies, not live working files.
 
 Taken from the University of Twente ANET P4 Lab
 (https://gitlab.utwente.nl/anet/p4labs-2023), licensed under the Apache

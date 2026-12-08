@@ -1,0 +1,9 @@
+{
+  "id": "xdp_model-xdp",
+  "architecture": "xdp_model",
+  "target": "xdp",
+  "detect": {
+    "includes": ["xdp_model.p4"]
+  },
+  "includePaths": ["p4include", "../ebpf_model-ebpf/p4include"]
+}

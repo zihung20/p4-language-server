@@ -1,77 +1,61 @@
-# The server
+# Server
 
-Read it in five tiers, top to bottom. Each tier only calls the tiers below it
-([layers](./server/layers) has the exact rule).
+The server is a Node process that understands P4. It keeps the text of every
+open file, finds the entries and targets in the workspace, analyses units with
+its own parser and binder, and answers every LSP request.
+
+It has its own parser because completion after `hdr.ipv4.` must answer within
+about 100 ms in code that does not compile yet, and p4c stops at the first
+error and takes seconds. The target's real compiler still runs on save, for the
+full type checking and device limits the server does not copy
+([decision](/decisions/#own-front-end)).
+
+Its code, `server/src/`, is split into components, one folder each.
+Every arrow points down: a component calls and imports only the ones below it,
+so tests call each one directly and the parser can be tested on a string. When
+the compiler run needs the pack's compiler command, `lsp/` looks the pack up and
+passes it in.
+
+The numbers in the diagram follow a hover on `hdr.ipv4.ttl` in
+`examples/basic/basic.p4`:
 
 ```mermaid
 flowchart TD
-    subgraph T1["1 · Protocol edge"]
-        lsp["lsp/<br/>the only code that sees the connection"]
-    end
-    subgraph T2["2 · Workspace state"]
-        ws["workspace/<br/>Session: settings, open files,<br/>packs, projects, analyzer"]
-    end
-    subgraph T3["3 · Answers"]
-        features["features/<br/>hover, completion, rename, …"]
-        compiler["compiler/<br/>compile on save"]
-        cross["crossUnit/ · knowledge/<br/>links across units · hover prose"]
-    end
-    subgraph T4["4 · The project"]
-        project["project/<br/>include graph, entries, targets"]
-        packs["packs/ · rules/<br/>architectures and their checks"]
-    end
-    subgraph T5["5 · Analysis core"]
-        analysis["analysis/<br/>bind names and types, checks"]
-        unit["unit/<br/>entry + includes → one text"]
-        syntax["lexer/ · preproc/ · parser/ · files/ · common/"]
-    end
-    T1 --> T2 --> T3 --> T4 --> T5
+    vscode["VS Code"] == "hover at basic.p4:122" ==> lsp["<b>lsp/</b><br/>receives every request"]
+    lsp == "1 which unit reads basic.p4?" ==> targets["<b>targets/</b><br/>projects, entries, packs"]
+    lsp == "2 analyse that unit" ==> frontend["<b>frontend/</b><br/>text to Analysis"]
+    lsp == "3 hover text at this Cursor" ==> features["<b>features/</b><br/>hover, completion, …"]
+    features -- "reads the Analysis" --> frontend
+    targets -- "uses its types" --> frontend
 ```
 
-## One request, through the tiers
+`lsp/` is the only component that drives a request. For the hover:
 
-A hover on `hdr.ipv4`:
+1. `targets/` returns a `FileContext`, which names the entry `basic.p4` belongs to
+   and its pack.
+2. `lsp/` passes the `FileContext` to `frontend/`, which returns the unit's
+   `Analysis`.
+3. `features/` turns the result into the Markdown VS Code shows.
 
-1. **lsp/** gets `textDocument/hover` and asks the session for a cursor.
-2. **workspace/** finds which target and entry the file belongs to, and gets
-   that unit's `Analysis` (cached if nothing changed).
-3. **features/hover.ts** reads the analysis and returns Markdown.
-4. **lsp/** sends it back.
+Each component's page picks up this hover where the page before it stopped,
+in the order the code runs, and then covers the rest of what the component
+does. The hover starts in [the LSP component](./server/lsp).
 
-Tiers 4 and 5 did the real work when the analysis was built: find the entry,
-flatten its includes, parse, bind. Full walk-through:
-[life of a request](./server/request-lifecycle).
+Each handler is two lines. `locate` does steps 1 and 2, and the feature
+does step 3:
 
-## The folders
+<<< @/../server/src/lsp/connection/standardRequests.ts#hover{ts}
 
-| Tier | Folder       | Holds                                                         |
-| ---- | ------------ | ------------------------------------------------------------- |
-| 1    | `lsp/`       | handlers, custom requests, when to publish diagnostics        |
-| 2    | `workspace/` | `Session`, settings, building one file's diagnostics          |
-| 3    | `features/`  | one LSP feature per file: an `Analysis` in, LSP types out     |
-| 3    | `compiler/`  | runs the pack's compiler, turns its output into diagnostics   |
-| 3    | `crossUnit/` | matches one declaration across the units that read its file   |
-| 3    | `knowledge/` | hover text not in the source: spec excerpts, built-in methods |
-| 4    | `project/`   | projects, include graph, entries, targets, `p4project.json`   |
-| 4    | `packs/`     | loads packs, detects which one a file uses                    |
-| 4    | `rules/`     | per-architecture checks over a read-only `ProgramView`        |
-| 5    | `analysis/`  | binder (names, scopes, types) and always-on checks            |
-| 5    | `unit/`      | builds a unit and its source map                              |
-| 5    | `preproc/`   | `#include`, `#define`, `#if`                                  |
-| 5    | `parser/`    | tokens → syntax tree                                          |
-| 5    | `lexer/`     | text → tokens                                                 |
-| 5    | `files/`     | file text from editors or disk, include resolution            |
-| 5    | `common/`    | `Problem`, the one diagnostic type inside the server          |
+Steps 1 and 2 are the same for every request about a position, so the
+position handlers share them in `Session.locate`, which
+[the LSP component](./server/lsp#locate) shows.
 
-Each folder has a `README.md` of a few lines.
+| Component   | Job                                                                                                          | Page                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `lsp/`      | receives every LSP message, keeps the open files and settings, and decides when to send diagnostics          | [LSP component](./server/lsp)            |
+| `targets/`  | finds the projects, entries and targets, loads the packs, and says which unit answers for a file             | [targets component](./server/targets)    |
+| `frontend/` | reads an entry and its includes as one unit, lexes, preprocesses, parses and binds it, runs checks and rules | [front-end component](./server/frontend) |
+| `features/` | one file per answer, such as hover, completion, rename, outline and colours, plus the compiler run on save   | [features component](./server/features)  |
 
-## Deep dives, in reading order
-
-1. [Life of a request](./server/request-lifecycle): hover and diagnostics, end to end
-2. [Units and source maps](./server/units): why a file is analysed inside its entry
-3. [The analysis pipeline](./server/pipeline): text → tokens → tree → symbols
-4. [Lexer, preprocessor, parser](./server/parser)
-5. [Binder and symbols](./server/binder)
-6. [Projects and targets](./server/projects)
-7. [Packs and rules](./server/packs-and-rules)
-8. [Dependency layers](./server/layers)
+Below them, `files/` holds file text, from the open editor or the disk. The
+`Session` creates its `FileStore` and passes it to `targets/` and `frontend/`.

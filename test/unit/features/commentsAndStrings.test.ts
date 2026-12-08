@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { computeDefinition } from '../../../server/src/features/definition.js';
-import { computeHover } from '../../../server/src/features/hover.js';
+import { computeHover } from '../../../server/src/features/hover/index.js';
 import { fixture, program } from '../../helpers/featureFixture.js';
 
 // Text in a comment or a string is not code: no hover and no Cmd+hover definition preview.

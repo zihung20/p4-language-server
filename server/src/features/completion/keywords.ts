@@ -1,9 +1,5 @@
-import { CompletionItemKind, InsertTextFormat, type CompletionItem } from 'vscode-languageserver';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-import type * as ast from '../../parser/ast/index.js';
-import type { Analysis } from '../../analysis/analyzer.js';
-import { type Scope } from '../../analysis/model.js';
+import { CompletionItemKind, type CompletionItem } from 'vscode-languageserver';
+import type { Analysis, ast, Scope } from '../../frontend/index.js';
 import { valueCompletions } from './values.js';
 import { SORT, snippet } from './items.js';
 
@@ -33,8 +29,12 @@ export function controlBodyCompletions(): CompletionItem[] {
 	];
 }
 
-export function statementCompletions(scope: Scope, control: ast.ControlDecl | undefined): CompletionItem[] {
-	const items = valueCompletions(scope, { headersFirst: true });
+export function statementCompletions(
+	analysis: Analysis,
+	scope: Scope,
+	control: ast.ControlDecl | undefined
+): CompletionItem[] {
+	const items = valueCompletions(analysis, scope, { headersFirst: true });
 
 	// Tables of the enclosing control, offered ready to apply.
 	if (control) {
@@ -52,15 +52,17 @@ export function statementCompletions(scope: Scope, control: ast.ControlDecl | un
 		}
 	}
 
-	items.push(
-		snippet('if', 'conditional', 'if (${1:condition}) {\n\t$0\n}', SORT.keyword),
-		snippet(
-			'switch',
-			'branch on the action a table ran',
-			'switch (${1:table_name}.apply().action_run) {\n\t${2:action_name}: {\n\t\t$0\n\t}\n\tdefault: {}\n}',
-			SORT.keyword
-		)
-	);
+	items.push(snippet('if', 'conditional', 'if (${1:condition}) {\n\t$0\n}', SORT.keyword));
+	if (control) {
+		items.push(
+			snippet(
+				'switch',
+				'branch on the action a table ran',
+				'switch (${1:table_name}.apply().action_run) {\n\t${2:action_name}: {\n\t\t$0\n\t}\n\tdefault: {}\n}',
+				SORT.keyword
+			)
+		);
+	}
 
 	return items;
 }
@@ -83,73 +85,51 @@ export function topLevelCompletions(): CompletionItem[] {
 			'control ${1:MyControl}(inout headers hdr,\n                  inout metadata meta,\n                  inout standard_metadata_t standard_metadata) {\n\tapply {\n\t\t$0\n\t}\n}',
 			SORT.normal
 		),
-		snippet('action', 'a top-level action', 'action ${1:name}() {\n\t$0\n}', SORT.normal)
+		snippet('action', 'a top-level action', 'action ${1:name}() {\n\t$0\n}', SORT.normal),
+		snippet('v1model', 'an empty V1Switch (bmv2) program', V1MODEL_PROGRAM, SORT.snippet)
 	];
 }
 
-export function annotations(analysis: Analysis): CompletionItem[] {
-	const packAnnotations = (analysis.unit.spec.pack?.annotations ?? []).map((a): [string, string, string?] => [
-		a.name,
-		a.description,
-		a.snippet
-	]);
-	const known: Array<[string, string, string?]> = [
-		...packAnnotations,
-		['name', 'override the control-plane name', 'name("${1:control_plane_name}")'],
-		['hidden', 'hide from the control plane'],
-		['tableonly', 'action may only be a table entry, never the default action'],
-		['defaultonly', 'action may only be the default action'],
-		['optional', 'parameter may be omitted'],
-		['deprecated', 'mark as deprecated', 'deprecated("${1:use X instead}")'],
-		['noWarn', 'suppress a compiler warning', 'noWarn("${1:unused}")'],
-		['pure', 'extern function has no side effects'],
-		['noSideEffects', 'extern function does not modify state'],
-		['atomic', 'execute the block atomically'],
-		['match', 'override the match kind of a key', 'match(${1:ternary})'],
-		['priority', 'set an entry priority', 'priority(${1:1})']
-	];
-
-	return known.map(([label, detail, insertText], index) => ({
-		label,
-		kind: CompletionItemKind.Property,
-		detail,
-		...(insertText ? { insertText, insertTextFormat: InsertTextFormat.Snippet } : {}),
-		sortText: SORT.normal + index.toString().padStart(2, '0')
-	}));
+/** A v1model control, its parameters lined up under the first one. */
+function v1modelControl(name: string): string {
+	const head = `control ${name}(`;
+	const indent = ' '.repeat(head.length);
+	return `${head}inout headers hdr,\n${indent}inout metadata meta,\n${indent}inout standard_metadata_t standard_metadata) {\n\tapply { }\n}`;
 }
 
-/** Files and folders under `prefix` in each search path, after `#include <` or `#include "`. */
-export function includeFileCompletions(prefix: string, searchPaths: readonly string[]): CompletionItem[] {
-	const directory = prefix.includes('/') ? prefix.slice(0, prefix.lastIndexOf('/') + 1) : '';
-	const items = new Map<string, CompletionItem>();
-	for (const searchPath of searchPaths) {
-		for (const entry of readDirectory(path.join(searchPath, directory))) {
-			const item = includeItem(entry, directory, searchPath);
-			// The first search path wins, as it does for the compiler.
-			if (item && !items.has(item.label)) {
-				items.set(item.label, item);
-			}
-		}
-	}
-	return [...items.values()];
-}
-
-function readDirectory(directory: string): fs.Dirent[] {
-	try {
-		return fs.readdirSync(directory, { withFileTypes: true });
-	} catch {
-		return [];
-	}
-}
-
-function includeItem(entry: fs.Dirent, directory: string, searchPath: string): CompletionItem | undefined {
-	if (entry.isDirectory()) {
-		const label = `${directory}${entry.name}/`;
-		return { label, kind: CompletionItemKind.Folder, sortText: SORT.normal + label };
-	}
-	if (!entry.name.endsWith('.p4')) {
-		return undefined;
-	}
-	const label = `${directory}${entry.name}`;
-	return { label, kind: CompletionItemKind.File, detail: searchPath, sortText: SORT.best + label };
-}
+const V1MODEL_PROGRAM = [
+	'#include <core.p4>',
+	'#include <v1model.p4>',
+	'',
+	'struct metadata { }',
+	'',
+	'struct headers { }',
+	'',
+	'parser MyParser(packet_in packet,',
+	'                out headers hdr,',
+	'                inout metadata meta,',
+	'                inout standard_metadata_t standard_metadata) {',
+	'\tstate start {',
+	'\t\ttransition accept;',
+	'\t}',
+	'}',
+	'',
+	'control MyVerifyChecksum(inout headers hdr, inout metadata meta) {',
+	'\tapply { }',
+	'}',
+	'',
+	v1modelControl('MyIngress'),
+	'',
+	v1modelControl('MyEgress'),
+	'',
+	'control MyComputeChecksum(inout headers hdr, inout metadata meta) {',
+	'\tapply { }',
+	'}',
+	'',
+	'control MyDeparser(packet_out packet, in headers hdr) {',
+	'\tapply { }',
+	'}',
+	'',
+	'V1Switch(MyParser(), MyVerifyChecksum(), MyIngress(), MyEgress(), MyComputeChecksum(), MyDeparser()) main;',
+	''
+].join('\n');

@@ -1,173 +1,120 @@
 {
-  "environment": {
-    "date": "2026-11-29",
-    "node": "v24.3.0",
-    "cpu": "Apple M4",
-    "os": "Darwin arm64"
-  },
-  "budgetMs": 300,
-  "workloads": [
-    {
-      "name": "example",
-      "description": "test/fixtures/example/example1.p4, a 233-line v1model program",
-      "rows": [
-        {
-          "group": "start-up",
-          "step": "scan workspace, first diagnostics",
-          "ms": 3.45
-        },
-        {
-          "group": "stage",
-          "step": "lex + preprocess (build unit)",
-          "ms": 1.05
-        },
-        {
-          "group": "stage",
-          "step": "parse",
-          "ms": 0.19
-        },
-        {
-          "group": "stage",
-          "step": "bind names and types",
-          "ms": 0.32
-        },
-        {
-          "group": "stage",
-          "step": "always-on checks",
-          "ms": 0.2
-        },
-        {
-          "group": "stage",
-          "step": "pack rules",
-          "ms": 0.3
-        },
-        {
-          "group": "stage",
-          "step": "to LSP diagnostics",
-          "ms": 0
-        },
-        {
-          "group": "edit",
-          "step": "keystroke → diagnostics",
-          "ms": 2.17
-        },
-        {
-          "group": "feature",
-          "step": "hover",
-          "ms": 0.02
-        },
-        {
-          "group": "feature",
-          "step": "completion after `.`",
-          "ms": 0.19
-        },
-        {
-          "group": "feature",
-          "step": "go to definition",
-          "ms": 0
-        },
-        {
-          "group": "feature",
-          "step": "find references",
-          "ms": 0.16
-        },
-        {
-          "group": "feature",
-          "step": "semantic tokens",
-          "ms": 0.2
-        },
-        {
-          "group": "feature",
-          "step": "outline",
-          "ms": 0.05
-        },
-        {
-          "group": "feature",
-          "step": "folding",
-          "ms": 0.16
-        }
-      ]
-    },
-    {
-      "name": "large",
-      "description": "generated: 60 files, 20820 lines, one v1model entry (test/bench/workload.ts)",
-      "rows": [
-        {
-          "group": "start-up",
-          "step": "scan workspace, first diagnostics",
-          "ms": 112.81
-        },
-        {
-          "group": "stage",
-          "step": "lex + preprocess (build unit)",
-          "ms": 43.97
-        },
-        {
-          "group": "stage",
-          "step": "parse",
-          "ms": 5.81
-        },
-        {
-          "group": "stage",
-          "step": "bind names and types",
-          "ms": 14.31
-        },
-        {
-          "group": "stage",
-          "step": "always-on checks",
-          "ms": 0.01
-        },
-        {
-          "group": "stage",
-          "step": "pack rules",
-          "ms": 28.74
-        },
-        {
-          "group": "stage",
-          "step": "to LSP diagnostics",
-          "ms": 0
-        },
-        {
-          "group": "edit",
-          "step": "keystroke → diagnostics",
-          "ms": 94.52
-        },
-        {
-          "group": "feature",
-          "step": "hover",
-          "ms": 0.28
-        },
-        {
-          "group": "feature",
-          "step": "completion after `.`",
-          "ms": 11.54
-        },
-        {
-          "group": "feature",
-          "step": "go to definition",
-          "ms": 0.24
-        },
-        {
-          "group": "feature",
-          "step": "find references",
-          "ms": 11.85
-        },
-        {
-          "group": "feature",
-          "step": "semantic tokens",
-          "ms": 4.76
-        },
-        {
-          "group": "feature",
-          "step": "outline",
-          "ms": 0.13
-        },
-        {
-          "group": "feature",
-          "step": "folding",
-          "ms": 12.11
-        }
-      ]
-    }
-  ]
+	"environment": {
+		"date": "2026-12-08",
+		"node": "v26.14.0",
+		"cpu": "Apple M4",
+		"memory": "24 GB"
+	},
+	"budgetMs": 500,
+	"budgetLines": 20000,
+	"stages": [
+		{
+			"name": "lex and preprocess",
+			"ms": 37.8
+		},
+		{
+			"name": "parse",
+			"ms": 7.7
+		},
+		{
+			"name": "bind names and types",
+			"ms": 25.7
+		},
+		{
+			"name": "checks",
+			"ms": 32.2
+		},
+		{
+			"name": "rules",
+			"ms": 30.2
+		}
+	],
+	"programs": [
+		{
+			"size": 1000,
+			"waits": {
+				"startupMs": 257,
+				"editMs": 167
+			}
+		},
+		{
+			"size": 5000,
+			"waits": {
+				"startupMs": 288,
+				"editMs": 181
+			}
+		},
+		{
+			"size": 10000,
+			"waits": {
+				"startupMs": 336,
+				"editMs": 191
+			}
+		},
+		{
+			"size": 20000,
+			"waits": {
+				"startupMs": 407,
+				"editMs": 209
+			}
+		},
+		{
+			"size": 50000,
+			"waits": {
+				"startupMs": 579,
+				"editMs": 329
+			}
+		},
+		{
+			"size": 100000,
+			"waits": {
+				"startupMs": 907,
+				"editMs": 1623
+			}
+		},
+		{
+			"size": 200000,
+			"waits": {
+				"startupMs": 1638,
+				"editMs": 4049
+			}
+		}
+	],
+	"projects": [
+		{
+			"size": 1,
+			"waits": {
+				"startupMs": 253,
+				"editMs": 158
+			}
+		},
+		{
+			"size": 10,
+			"waits": {
+				"startupMs": 257,
+				"editMs": 157
+			}
+		},
+		{
+			"size": 100,
+			"waits": {
+				"startupMs": 260,
+				"editMs": 153
+			}
+		},
+		{
+			"size": 300,
+			"waits": {
+				"startupMs": 354,
+				"editMs": 154
+			}
+		},
+		{
+			"size": 1000,
+			"waits": {
+				"startupMs": 1129,
+				"editMs": 157
+			}
+		}
+	]
 }

@@ -1,6 +1,10 @@
-import { DiagnosticSeverity, DiagnosticTag, type Diagnostic } from 'vscode-languageserver';
-import type { Problem, Severity } from '../common/problem.js';
-import type { Analysis } from '../analysis/analyzer.js';
+import {
+	DiagnosticSeverity,
+	DiagnosticTag,
+	type Diagnostic,
+	type DiagnosticRelatedInformation
+} from 'vscode-languageserver';
+import type { Analysis, Problem, Severity } from '../frontend/index.js';
 import { inFile, locationOf, rangeOf } from './locations.js';
 
 const SEVERITY: Record<Severity, DiagnosticSeverity> = {
@@ -15,8 +19,8 @@ const SEVERITY: Record<Severity, DiagnosticSeverity> = {
  * files of the unit are left out (they show when that file is open), and at
  * most `max` are kept.
  */
-export function toDiagnostics(analysis: Analysis, problems: readonly Problem[], uri: string, max: number): Diagnostic[] {
-	return problems
+export function toDiagnostics(analysis: Analysis, uri: string, max: number): Diagnostic[] {
+	return analysis.problems
 		.filter((problem) => inFile(analysis, uri, problem.span))
 		.slice(0, max)
 		.map((problem) => toDiagnostic(analysis, uri, problem));
@@ -24,8 +28,12 @@ export function toDiagnostics(analysis: Analysis, problems: readonly Problem[], 
 
 function toDiagnostic(analysis: Analysis, uri: string, problem: Problem): Diagnostic {
 	// An empty span would be invisible; widen it to one character.
-	const range = rangeOf(analysis, { start: problem.span.start, end: Math.max(problem.span.end, problem.span.start + 1) });
+	const visibleSpan = { start: problem.span.start, end: Math.max(problem.span.end, problem.span.start + 1) };
+	const range = rangeOf(analysis, visibleSpan);
 	const related = problem.related;
+	const relatedInformation: DiagnosticRelatedInformation[] | undefined = related && [
+		{ location: locationOf(analysis, related.span) ?? { uri, range }, message: related.message }
+	];
 	return {
 		range,
 		message: problem.message,
@@ -33,8 +41,6 @@ function toDiagnostic(analysis: Analysis, uri: string, problem: Problem): Diagno
 		source: problem.source ?? 'p4',
 		code: problem.code,
 		...(problem.unnecessary ? { tags: [DiagnosticTag.Unnecessary] } : {}),
-		...(related
-			? { relatedInformation: [{ location: locationOf(analysis, related.span) ?? { uri, range }, message: related.message }] }
-			: {})
+		...(relatedInformation ? { relatedInformation } : {})
 	};
 }

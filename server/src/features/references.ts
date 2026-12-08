@@ -1,6 +1,6 @@
 import type { Location } from 'vscode-languageserver';
-import type { Analysis } from '../analysis/analyzer.js';
-import { linkSymbol } from '../crossUnit/index.js';
+import type { Analysis } from '../frontend/index.js';
+import { linkSymbol } from './crossUnit/index.js';
 import { isDefined, locationOf } from './locations.js';
 import type { Cursor } from './cursor.js';
 

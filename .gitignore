@@ -1,6 +1,5 @@
 node_modules/
 dist/
-out/
 .cache/
 .vscode-test/
 *.vsix
@@ -8,8 +7,8 @@ out/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
 
-# The 3.6 MB spec is mined into server/src/knowledge/spec-docs.json by
-# `npm run gen:spec-docs`; the HTML itself is not kept.
+# The 3.6 MB spec is mined into server/src/features/knowledge/spec-docs.json by
+# `node tools/generateSpecDocs.ts`; the HTML itself is not kept.
 P4-16-spec-v1.2.5.html
 .DS_Store
 .claude/settings.local.json

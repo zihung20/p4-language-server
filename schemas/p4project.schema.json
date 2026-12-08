@@ -1,40 +1,138 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "P4 project",
+  "description": "The settings of one P4 project: the folder holding this file.",
   "type": "object",
-  "required": ["targets"],
+  "additionalProperties": false,
   "properties": {
-    "default": { "type": "string", "description": "Target active when the folder opens." },
-    "exclude": { "type": "array", "items": { "type": "string" }, "description": "Globs skipped when scanning." },
+    "default": {
+      "type": "string",
+      "description": "The target used until you pick one in the status bar. Without it, the first target."
+    },
     "targets": {
       "type": "object",
+      "description": "The project's targets. Without it, targets are detected from the includes.",
       "additionalProperties": {
         "type": "object",
         "required": ["entries"],
+        "additionalProperties": false,
         "properties": {
-          "pack": { "type": "string", "description": "Pack id, e.g. v1model or tna. Detected from the entries when omitted." },
+          "pack": {
+            "type": "string",
+            "description": "A pack id, such as v1model-bmv2 or tna-tofino. Detected from the includes when left out."
+          },
           "entries": {
             "type": "array",
-            "items": { "type": "string" },
-            "description": "Globs of the main.p4 files compiled for this target."
+            "items": {
+              "type": "string"
+            },
+            "description": "Entry files or globs: the files you would hand to the compiler."
           },
-          "defines": { "type": "object", "additionalProperties": { "type": "string" }, "description": "-D macros for this target." },
+          "defines": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Flags for this target only, added to the project's defines. A flag set in both takes this value."
+          },
           "compiler": {
             "type": "object",
+            "description": "Runs this target's compiler through another command.",
+            "additionalProperties": false,
             "properties": {
               "wrapper": {
                 "type": "array",
-                "items": { "type": "string" },
-                "description": "Command prefix, e.g. [\"docker\", \"compose\", \"exec\", \"-T\", \"dev\"]."
+                "items": {
+                  "type": "string"
+                },
+                "description": "Put in front of the compiler command, e.g. [\"ssh\", \"build-vm\"]."
               },
               "pathMap": {
                 "type": "object",
-                "additionalProperties": { "type": "string" },
-                "description": "Host path prefix → path inside the wrapper."
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Rewrites a path prefix here to the one the compiler sees."
               }
             }
           }
         }
+      }
+    },
+    "defines": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {},
+      "description": "Flags for every program in the project, like -D on the compiler's command line: -DPROFILE=2 is \"PROFILE\": \"2\"."
+    },
+    "includePaths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Folders searched for #include, like -I, before the pack's and the bundled headers. Relative to this file."
+    },
+    "exclude": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Globs of files to skip, on top of node_modules, .git, build and testdata."
+    },
+    "maxAutoEntries": {
+      "type": "number",
+      "default": 20,
+      "description": "The most entry files auto-detect accepts in this project, counted over all targets. With more, it finds no targets and every file is checked as standalone; list targets instead. Ignored when targets is set."
+    },
+    "packs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Your own packs, on top of the ones the extension ships. Each entry is a pack folder or a folder of packs, relative to this file. Loaded only in a trusted folder."
+    },
+    "compiler": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run the target's compiler on save, when it is installed."
+        },
+        "allTargets": {
+          "type": "boolean",
+          "default": false,
+          "description": "On save, compile for every target that uses the file, not only the active one."
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "default": {},
+      "markdownDescription": "Severity per problem code, as shown in the Problems panel: `off`, `info`, `warning` or `error`. A device rule also takes its parameters, e.g. `{ \"unreachable-state\": \"off\", \"tna/condition-width\": { \"severity\": \"error\", \"limitBits\": 48 } }`.",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": ["off", "info", "warning", "error"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "type": "string",
+                "enum": ["off", "info", "warning", "error"]
+              }
+            },
+            "additionalProperties": true
+          }
+        ]
       }
     }
   }
